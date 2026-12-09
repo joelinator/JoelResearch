@@ -1,5 +1,9 @@
 # DFlowNovo: Discrete Flow Matching for De Novo Peptide Sequencing
 
+[![PyPI - novoflow](https://img.shields.io/pypi/v/novoflow?label=PyPI%20%7C%20novoflow&color=0f766e)](https://pypi.org/project/novoflow/)
+[![HF Space](https://img.shields.io/badge/%F0%9F%A4%97%20HF%20Space-Live%20Demo-FFD21E?labelColor=1e293b)](https://huggingface.co/spaces/joelinator/dflow-novo)
+[![HF Model](https://img.shields.io/badge/%F0%9F%A4%97%20HF%20Hub-Pretrained%20Weights-FFD21E?labelColor=1e293b)](https://huggingface.co/joelinator/dflow-novo-model)
+[![SDK Repo](https://img.shields.io/badge/GitHub-novoflow%20SDK-181717?logo=github)](https://github.com/joelinator/novoflow)
 [![Manuscript Draft](https://img.shields.io/badge/Manuscript-Draft%20(PDF)-b31b1b.svg)](paper.pdf)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.1+](https://img.shields.io/badge/PyTorch-2.1%2B-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
@@ -7,7 +11,9 @@
 [![Reproducibility Notebook](https://img.shields.io/badge/Jupyter-Reproducibility%20Notebook-F37626?logo=jupyter&logoColor=white)](notebooks/reproducibility.ipynb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-DFlowNovo is a non-autoregressive deep generative framework for *de novo* peptide sequencing from tandem mass spectrometry (MS/MS) data. By formulating sequence generation as a continuous-time Markov chain (CTMC) probability flow on categorical amino acid probability simplices combined with exact dynamic programming knapsack mass guidance, DFlowNovo achieves high sequencing accuracy with fast parallel decoding throughput.
+DFlowNovo is a **59.5M-parameter** non-autoregressive deep generative framework for *de novo* peptide sequencing from tandem mass spectrometry (MS/MS) data. By formulating sequence generation as a continuous-time Markov chain (CTMC) probability flow on categorical amino acid probability simplices combined with exact dynamic programming knapsack mass guidance, DFlowNovo achieves **68.3% exact-match peptide accuracy** on the held-out Nine-Species MS/MS benchmark at **4.3×–4.9× higher inference throughput** than autoregressive beam search.
+
+> **Production CLI & Python SDK (`novoflow`)**: Looking to run inference directly on `.mgf` / `.mzML` files with `mzTab` export and decoy-free PEP/FDR calibration? Install the standalone package via `pip install novoflow` ([`joelinator/novoflow`](https://github.com/joelinator/novoflow)) or try the interactive [Hugging Face Space (`dflow-novo`)](https://huggingface.co/spaces/joelinator/dflow-novo).
 
 ---
 
@@ -159,11 +165,11 @@ dfm-joelresearch/
 If you build upon this codebase or find our research useful, please cite this working draft / Master's thesis:
 
 ```bibtex
-@misc{asa2024dflownovo,
+@misc{asa2026dflownovo,
   title={DFlowNovo: Continuous-Time Discrete Flow Matching and Dynamic Knapsack Guidance for De Novo Peptide Sequencing},
   author={Asa, Jo{\"e}l G{\'e}d{\'e}on},
-  year={2024},
-  howpublished={Master's Thesis / Working Paper in Preparation},
+  year={2026},
+  howpublished={Master's Thesis / Working Paper in Preparation, AIMS South Africa},
   url={https://github.com/joelinator/JoelResearch}
 }
 ```
