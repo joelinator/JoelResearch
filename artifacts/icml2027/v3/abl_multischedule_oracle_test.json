@@ -1,0 +1,43 @@
+{
+  "checkpoint": "/home/joelgedeon_aims_ac_za/dfm-joelresearch/models/dfm_massive_kb_v3_final_ema.ckpt",
+  "dataset": "InstaDeepAI/ms_ninespecies_benchmark",
+  "split": "test",
+  "num_spectra": 111029,
+  "top_k_peaks": 400,
+  "pool_per_schedule": "4x4=16",
+  "note": "Strictly single frozen 59.50M MassIVE-KB backbone (zero extra models, P=400 peaks).",
+  "progression": [
+    {
+      "num_schedules": 1,
+      "added_schedule": "cosine_k5_cap072",
+      "single_schedule_oracle_exact_il": 0.725198,
+      "cumulative_pool_oracle_exact_il": 0.725198,
+      "mean_unique_il_candidates": 16.0,
+      "schedule_wall_seconds": 501.21
+    },
+    {
+      "num_schedules": 2,
+      "added_schedule": "linear_k5_cap072",
+      "single_schedule_oracle_exact_il": 0.726009,
+      "cumulative_pool_oracle_exact_il": 0.731331,
+      "mean_unique_il_candidates": 22.37,
+      "schedule_wall_seconds": 492.1
+    },
+    {
+      "num_schedules": 3,
+      "added_schedule": "cosine_k5_cap100",
+      "single_schedule_oracle_exact_il": 0.708355,
+      "cumulative_pool_oracle_exact_il": 0.736663,
+      "mean_unique_il_candidates": 29.75,
+      "schedule_wall_seconds": 502.58
+    },
+    {
+      "num_schedules": 4,
+      "added_schedule": "cosine_k10_cap072",
+      "single_schedule_oracle_exact_il": 0.727585,
+      "cumulative_pool_oracle_exact_il": 0.739978,
+      "mean_unique_il_candidates": 34.38,
+      "schedule_wall_seconds": 562.77
+    }
+  ]
+}
