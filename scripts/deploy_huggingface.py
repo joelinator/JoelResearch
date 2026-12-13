@@ -3,11 +3,11 @@
 Hugging Face Deployment & Synchronization Script for DFlowNovo
 --------------------------------------------------------------
 1. Validates authentication using HF_TOKEN from .env.
-2. Synchronizes the Model repository (joelinator/dflow-novo-model):
+2. Synchronizes the Model repository (configured via HF_MODEL_REPO_ID):
    - Updates source code modules (src/data, src/inference, src/model, src/flow_matching, etc.)
    - Ensures frozen_production_model.ckpt and ptm_extended_warmstart.ckpt are present
    - Updates model card README.md, vocabulary.json, and config files.
-3. Deploys the Gradio Web Application to Hugging Face Spaces (joelinator/dflow-novo):
+3. Deploys the Gradio Web Application to Hugging Face Spaces (configured via HF_SPACE_REPO_ID):
    - Sets up free tier (cpu-basic: 2 vCPU, 16GB RAM)
    - Packages app.py, requirements.txt, Space README.md, sample spectra, and src/
    - Verifies Space build and runtime status.
@@ -42,8 +42,8 @@ from huggingface_hub import HfApi, hf_hub_download
 
 api = HfApi(token=HF_TOKEN)
 
-MODEL_REPO_ID = "joelinator/dflow-novo-model"
-SPACE_REPO_ID = "joelinator/dflow-novo"
+MODEL_REPO_ID = os.getenv("HF_MODEL_REPO_ID", "anonymous/dflow-novo-model")
+SPACE_REPO_ID = os.getenv("HF_SPACE_REPO_ID", "anonymous/dflow-novo")
 
 
 def log(msg, symbol="ℹ️"):
@@ -229,11 +229,11 @@ Try the live Gradio interface at: **[https://huggingface.co/spaces/{SPACE_REPO_I
 ## 📖 Citation
 
 ```bibtex
-@mastersthesis{{gedeon2026dflownovo,
-  title={{Discrete Flow Matching for De Novo Peptide Sequencing in Mass Spectrometry}},
-  author={{G{{\\'e}}d{{\\'e}}on, Jo{{\\"e}}l}},
-  school={{African Institute for Mathematical Sciences (AIMS South Africa)}},
-  year={{2026}}
+@inproceedings{{anonymous2027dflownovo,
+  title={{DFlowNovo: Continuous-Time Discrete Flow Matching with Drift-Exact Combinatorial Mass Guidance for De Novo Peptide Sequencing}},
+  author={{Anonymous Authors}},
+  booktitle={{Submission to ICML}},
+  year={{2027}}
 }}
 ```
 """

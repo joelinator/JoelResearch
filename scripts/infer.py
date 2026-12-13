@@ -32,18 +32,25 @@ from functools import partial
 import numpy as np
 from torch.utils.data import DataLoader, Dataset
 
+from config.defaults import DEFAULTS
 from data.constants import M_H
 from data.data import build_dataloader, build_vocabulary, get_dataset, spectrum_collate
 from flow_matching.scheduler import cosine_scheduler
 from inference.predict import predict_peptide
 from train.factory import build_models
-from train.io import ensure_checkpoint, infer_model_config_from_checkpoint, load_checkpoint, load_models_from_checkpoint
+from train.io import (
+    ensure_checkpoint,
+    infer_model_config_from_checkpoint,
+    load_checkpoint,
+    load_models_from_checkpoint,
+    resolve_default_checkpoint,
+)
 
 
 class MGFInferenceDataset(Dataset):
     """Simple dataset for loading experimental MGF spectra for inference."""
 
-    def __init__(self, mgf_path: str | Path, max_spectra: int | None = None, top_k: int = 200):
+    def __init__(self, mgf_path: str | Path, max_spectra: int | None = None, top_k: int = 400):
         import pyteomics.mgf
         self.spectra = []
         path = Path(mgf_path)
@@ -74,10 +81,9 @@ class MGFInferenceDataset(Dataset):
                 if len(mz_arr) == 0:
                     continue
 
-                if len(mz_arr) > top_k:
-                    top_idx = np.argsort(int_arr)[-top_k:]
-                    mz_arr = mz_arr[top_idx]
-                    int_arr = int_arr[top_idx]
+                top_idx = np.argsort(int_arr)[::-1][:top_k]
+                mz_arr = mz_arr[top_idx]
+                int_arr = int_arr[top_idx]
 
                 precursor_mass = float(precursor_mz * charge - charge * M_H)
                 mz_tensor = torch.from_numpy(mz_arr)
@@ -105,7 +111,7 @@ def parse_args():
     parser.add_argument("--input", default=os.environ.get("INPUT"), help="Optional path to custom MGF file for inference.")
     parser.add_argument("--split", default=os.environ.get("INFER_SPLIT", "test[:1%]"))
     parser.add_argument("--batch-size", type=int, default=int(os.environ.get("BATCH_SIZE", "8")))
-    parser.add_argument("--num-steps", type=int, default=int(os.environ.get("NUM_STEPS", "20")))
+    parser.add_argument("--num-steps", type=int, default=int(os.environ.get("NUM_STEPS", "5")))
     parser.add_argument(
         "--noising-scheme",
         choices=["uniform", "mask"],
@@ -123,20 +129,20 @@ def parse_args():
     parser.add_argument(
         "--guidance-scale",
         type=float,
-        default=float(os.environ.get("GUIDANCE_SCALE", "1.8")),
-        help="Classifier-Free Guidance (CFG) scale (default: 1.8).",
+        default=float(os.environ.get("GUIDANCE_SCALE", "1.0")),
+        help="Classifier-Free Guidance (CFG) scale (default: 1.0).",
     )
     parser.add_argument(
         "--temperature",
         type=float,
-        default=float(os.environ.get("TEMPERATURE", "0.0")),
-        help="Sampling temperature (default: 0.0 for greedy MAP).",
+        default=float(os.environ.get("TEMPERATURE", "0.7")),
+        help="Sampling temperature for stochastic hybrid trajectories (default: 0.7).",
     )
     parser.add_argument(
         "--eta",
         type=float,
-        default=float(os.environ.get("ETA", "0.0")),
-        help="Detailed balance re-masking stochasticity (default: 0.0).",
+        default=float(os.environ.get("ETA", "0.15")),
+        help="Detailed balance re-masking stochasticity (default: 0.15).",
     )
     parser.add_argument(
         "--knapsack-filter",
@@ -147,8 +153,19 @@ def parse_args():
     parser.add_argument(
         "--knapsack-tol-da",
         type=float,
-        default=float(os.environ.get("KNAPSACK_TOL_DA", "1.0")),
-        help="Precursor mass tolerance for knapsack filter in Da (default: 1.0).",
+        default=float(os.environ.get("KNAPSACK_TOL_DA", "0.10")),
+        help="Precursor mass tolerance for knapsack filter in Da (default: 0.10).",
+    )
+    parser.add_argument(
+        "--hybrid-beam",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable hybrid 16-candidate decoding (default: True).",
+    )
+    parser.add_argument(
+        "--reranker",
+        default=os.environ.get("RERANKER", "models/listnet_reranker.pt"),
+        help="Optional path to validation-trained ListNet reranker (.pt).",
     )
     parser.add_argument(
         "--peak-evidence",
@@ -157,10 +174,28 @@ def parse_args():
         help="Enable physical b/y-ion peak evidence guidance.",
     )
     parser.add_argument(
+        "--trypsin-prior",
+        action=argparse.BooleanOptionalAction,
+        default=DEFAULTS.eval.trypsin_prior,
+        help="Enable C-terminal K/R cleavage prior in candidate scoring (default: False, protease-agnostic).",
+    )
+    parser.add_argument(
         "--top-k-lengths",
         type=int,
-        default=int(os.environ.get("TOP_K_LENGTHS", "3")),
-        help="Number of top length candidates to decode in parallel (default: 3).",
+        default=int(os.environ.get("TOP_K_LENGTHS", str(DEFAULTS.eval.top_k_lengths))),
+        help="Number of top length candidates to decode in parallel (default: 4).",
+    )
+    parser.add_argument(
+        "--num-samples-per-length",
+        type=int,
+        default=int(os.environ.get("NUM_SAMPLES_PER_LENGTH", str(DEFAULTS.eval.num_samples_per_length))),
+        help="Number of trajectories per length candidate (default: 4).",
+    )
+    parser.add_argument(
+        "--top-k-peaks",
+        type=int,
+        default=int(os.environ.get("TOP_K_PEAKS", "0")),
+        help="Peak budget per spectrum (0 = auto-infer from checkpoint, fallback 400).",
     )
     parser.add_argument(
         "--alpha",
@@ -181,11 +216,18 @@ def parse_args():
     )
     parser.add_argument("--cache-dir", default=os.environ.get("HF_DATASETS_CACHE", "data/cache"))
     parser.add_argument("--device", default=os.environ.get("DEVICE", "cuda" if torch.cuda.is_available() else "cpu"))
-    parser.add_argument("--max-batches", type=int, default=int(os.environ.get("MAX_BATCHES", "1")))
+    env_max_batches = os.environ.get("MAX_BATCHES")
+    parser.add_argument(
+        "--max-batches",
+        type=int,
+        default=int(env_max_batches) if env_max_batches is not None else None,
+        help="Maximum batches to process (defaults to all batches for --input MGF, or 1 for demo dataset mode).",
+    )
+    default_ckpt = resolve_default_checkpoint(REPO_ROOT)
     parser.add_argument(
         "--checkpoint",
-        default=os.environ.get("CHECKPOINT"),
-        help="Path to a training checkpoint (latest.pt or best_valid.pt).",
+        default=os.environ.get("CHECKPOINT", default_ckpt),
+        help=f"Path to a trained checkpoint (default: {default_ckpt}).",
     )
     return parser.parse_args()
 
@@ -210,17 +252,29 @@ def main():
                         vocabulary = json.load(f)
                     break
 
+    ckpt_args = (
+        checkpoint.get("hyper_parameters", {}).get("args", {})
+        if (checkpoint is not None and isinstance(checkpoint.get("hyper_parameters"), dict))
+        else {}
+    )
+    effective_top_k = (
+        int(args.top_k_peaks)
+        if args.top_k_peaks > 0
+        else int(ckpt_args.get("top_k_peaks", DEFAULTS.data.top_k_peaks) or DEFAULTS.data.top_k_peaks)
+    )
+
     if args.input:
         if vocabulary is None:
             vocabulary = build_vocabulary(ds=None)
-        dataset = MGFInferenceDataset(args.input)
+        dataset = MGFInferenceDataset(args.input, top_k=effective_top_k)
         collate = partial(spectrum_collate, vocab=vocabulary, max_peptide_length=None)
         loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False, collate_fn=collate)
     else:
         ds = get_dataset(split=args.split, cache_dir=args.cache_dir)
         if vocabulary is None:
             vocabulary = build_vocabulary(ds)
-        loader = build_dataloader(ds, vocabulary, batch_size=args.batch_size, shuffle=False)
+        loader = build_dataloader(ds, vocabulary, batch_size=args.batch_size, shuffle=False, top_k=effective_top_k)
+        loader.dataset.top_k = effective_top_k
 
     model_cfg = infer_model_config_from_checkpoint(checkpoint) if checkpoint is not None else None
     spectrum_encoder, length_predictor, decoder, guidance = build_models(
@@ -246,8 +300,22 @@ def main():
         else torch.float16
     )
 
+    reranker_model = None
+    if args.reranker and str(args.reranker).lower() != "none":
+        rp = Path(args.reranker)
+        if not rp.is_absolute():
+            rp = REPO_ROOT / rp
+        if rp.is_file():
+            from inference.reranker import CandidateReranker
+            reranker_model = CandidateReranker.load(rp, device=device)
+
+    max_batches = args.max_batches if args.max_batches is not None else (None if args.input else 1)
+    if args.output:
+        Path(args.output).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.output).write_text("")
+
     for batch_idx, batch in enumerate(loader):
-        if batch_idx >= args.max_batches:
+        if max_batches is not None and batch_idx >= max_batches:
             break
 
         (
@@ -284,6 +352,7 @@ def main():
                 noising_scheme=args.noising_scheme,
                 guidance_scale=args.guidance_scale,
                 top_k_lengths=args.top_k_lengths,
+                num_samples_per_length=args.num_samples_per_length,
                 alpha=args.alpha,
                 beta=args.beta,
                 decoding_strategy=args.decoding_strategy,
@@ -292,6 +361,9 @@ def main():
                 use_knapsack_filter=args.knapsack_filter,
                 knapsack_tol_da=args.knapsack_tol_da,
                 use_peak_evidence=args.peak_evidence,
+                trypsin_prior=args.trypsin_prior,
+                hybrid_beam=args.hybrid_beam,
+                reranker=reranker_model,
             )
 
         for idx, sequence in enumerate(sequences):

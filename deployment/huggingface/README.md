@@ -33,10 +33,10 @@ DFlowNovo performs fast parallel decoding across discrete amino acid states with
 ## 📖 Citation
 
 ```bibtex
-@mastersthesis{gedeon2026dflownovo,
-  title={Discrete Flow Matching for De Novo Peptide Sequencing in Mass Spectrometry},
-  author={G{\'e}d{\'e}on, Jo{\"e}l},
-  school={African Institute for Mathematical Sciences (AIMS South Africa)},
-  year={2026}
+@inproceedings{anonymous2027dflownovo,
+  title={DFlowNovo: Continuous-Time Discrete Flow Matching with Drift-Exact Combinatorial Mass Guidance for De Novo Peptide Sequencing},
+  author={Anonymous Authors},
+  booktitle={Submission to ICML},
+  year={2027}
 }
 ```

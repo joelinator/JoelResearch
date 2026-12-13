@@ -1,0 +1,24 @@
+{
+  "checkpoint": "models/dfm_massive_kb_v3_final_ema.ckpt",
+  "selected_mode": "mlp",
+  "selected_val_exact_il": 0.8007682458386683,
+  "feature_names": [
+    "cand_length_log_prob",
+    "mean_log_prob",
+    "total_log_prob",
+    "frag_score",
+    "explained_intensity",
+    "ladder_score",
+    "theo_coverage",
+    "ion_balance",
+    "unmatched_penalty",
+    "term_bonus",
+    "ppm_error",
+    "mass_gate_20ppm",
+    "mass_gate_10ppm",
+    "mass_gaussian",
+    "len_diff_expected",
+    "cand_length"
+  ],
+  "saved_reranker": "models/listnet_reranker_v3_final_ema_no_trypsin_mlp.pt"
+}

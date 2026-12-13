@@ -1,0 +1,1234 @@
+{
+  "num_test_spectra": 111029,
+  "models_summary": {
+    "DFlowNovo": {
+      "peptide_acc_il_pct": 66.3,
+      "peptide_acc_se_pct": 0.14,
+      "peptide_acc_ci95": [
+        66.03,
+        66.56
+      ],
+      "mass_match_pct": 67.99,
+      "mass_match_se_pct": 0.13,
+      "physical_isomer_acc_pct": 67.95,
+      "aa_f1_pct": 81.58,
+      "aa_f1_se_pct": 0.1,
+      "aa_f1_ci95": [
+        81.4,
+        81.76
+      ],
+      "aa_f1_002da_pct": 81.55,
+      "non_exact_aa_f1_pct": 57.35,
+      "mid_15_30_peptide_acc_il_pct": 60.09,
+      "mid_15_30_aa_f1_pct": 84.57,
+      "precursor_mass_ok_pct": 99.99
+    },
+    "pi-PrimeNovo (PMC)": {
+      "peptide_acc_il_pct": 68.95,
+      "peptide_acc_se_pct": 0.14,
+      "peptide_acc_ci95": [
+        68.66,
+        69.2
+      ],
+      "mass_match_pct": 70.51,
+      "mass_match_se_pct": 0.13,
+      "physical_isomer_acc_pct": 70.42,
+      "aa_f1_pct": 79.56,
+      "aa_f1_se_pct": 0.11,
+      "aa_f1_ci95": [
+        79.35,
+        79.8
+      ],
+      "aa_f1_002da_pct": 79.54,
+      "non_exact_aa_f1_pct": 49.37,
+      "mid_15_30_peptide_acc_il_pct": 63.66,
+      "mid_15_30_aa_f1_pct": 82.97,
+      "precursor_mass_ok_pct": 99.88
+    },
+    "pi-PrimeNovo (CTC)": {
+      "peptide_acc_il_pct": 64.89,
+      "peptide_acc_se_pct": 0.14,
+      "peptide_acc_ci95": [
+        64.61,
+        65.16
+      ],
+      "mass_match_pct": 66.2,
+      "mass_match_se_pct": 0.14,
+      "physical_isomer_acc_pct": 66.16,
+      "aa_f1_pct": 81.69,
+      "aa_f1_se_pct": 0.1,
+      "aa_f1_ci95": [
+        81.51,
+        81.88
+      ],
+      "aa_f1_002da_pct": 81.67,
+      "non_exact_aa_f1_pct": 58.39,
+      "mid_15_30_peptide_acc_il_pct": 58.28,
+      "mid_15_30_aa_f1_pct": 84.54,
+      "precursor_mass_ok_pct": 71.09
+    },
+    "InstaNovo + InstaNovo+": {
+      "peptide_acc_il_pct": 68.95,
+      "peptide_acc_se_pct": 0.14,
+      "peptide_acc_ci95": [
+        68.68,
+        69.22
+      ],
+      "mass_match_pct": 70.07,
+      "mass_match_se_pct": 0.13,
+      "physical_isomer_acc_pct": 70.05,
+      "aa_f1_pct": 80.69,
+      "aa_f1_se_pct": 0.12,
+      "aa_f1_ci95": [
+        80.47,
+        80.91
+      ],
+      "aa_f1_002da_pct": 80.67,
+      "non_exact_aa_f1_pct": 52.42,
+      "mid_15_30_peptide_acc_il_pct": 63.51,
+      "mid_15_30_aa_f1_pct": 83.8,
+      "precursor_mass_ok_pct": 81.76
+    },
+    "InstaNovo v1.2": {
+      "peptide_acc_il_pct": 66.99,
+      "peptide_acc_se_pct": 0.14,
+      "peptide_acc_ci95": [
+        66.71,
+        67.28
+      ],
+      "mass_match_pct": 68.71,
+      "mass_match_se_pct": 0.14,
+      "physical_isomer_acc_pct": 68.67,
+      "aa_f1_pct": 78.54,
+      "aa_f1_se_pct": 0.12,
+      "aa_f1_ci95": [
+        78.33,
+        78.78
+      ],
+      "aa_f1_002da_pct": 78.53,
+      "non_exact_aa_f1_pct": 49.72,
+      "mid_15_30_peptide_acc_il_pct": 60.74,
+      "mid_15_30_aa_f1_pct": 81.48,
+      "precursor_mass_ok_pct": 82.69
+    },
+    "InstaNovo+": {
+      "peptide_acc_il_pct": 66.39,
+      "peptide_acc_se_pct": 0.14,
+      "peptide_acc_ci95": [
+        66.11,
+        66.66
+      ],
+      "mass_match_pct": 67.65,
+      "mass_match_se_pct": 0.14,
+      "physical_isomer_acc_pct": 67.63,
+      "aa_f1_pct": 81.61,
+      "aa_f1_se_pct": 0.11,
+      "aa_f1_ci95": [
+        81.41,
+        81.82
+      ],
+      "aa_f1_002da_pct": 81.59,
+      "non_exact_aa_f1_pct": 56.41,
+      "mid_15_30_peptide_acc_il_pct": 61.05,
+      "mid_15_30_aa_f1_pct": 84.2,
+      "precursor_mass_ok_pct": 79.44
+    },
+    "Casanovo v5.2.1": {
+      "peptide_acc_il_pct": 59.96,
+      "peptide_acc_se_pct": 0.14,
+      "peptide_acc_ci95": [
+        59.67,
+        60.23
+      ],
+      "mass_match_pct": 61.18,
+      "mass_match_se_pct": 0.14,
+      "physical_isomer_acc_pct": 61.1,
+      "aa_f1_pct": 77.33,
+      "aa_f1_se_pct": 0.11,
+      "aa_f1_ci95": [
+        77.1,
+        77.53
+      ],
+      "aa_f1_002da_pct": 77.3,
+      "non_exact_aa_f1_pct": 53.57,
+      "mid_15_30_peptide_acc_il_pct": 52.25,
+      "mid_15_30_aa_f1_pct": 79.71,
+      "precursor_mass_ok_pct": 75.35
+    }
+  },
+  "shared_failure_subset_aa_f1": {
+    "pi-PrimeNovo (PMC)": {
+      "shared_non_exact_count": 29702,
+      "dflownovo_aa_f1_pct": 52.71,
+      "baseline_aa_f1_pct": 46.45,
+      "dflownovo_advantage_pct": 6.26
+    },
+    "pi-PrimeNovo (CTC)": {
+      "shared_non_exact_count": 32160,
+      "dflownovo_aa_f1_pct": 53.87,
+      "baseline_aa_f1_pct": 54.4,
+      "dflownovo_advantage_pct": -0.52
+    },
+    "InstaNovo + InstaNovo+": {
+      "shared_non_exact_count": 29528,
+      "dflownovo_aa_f1_pct": 52.53,
+      "baseline_aa_f1_pct": 49.87,
+      "dflownovo_advantage_pct": 2.66
+    },
+    "InstaNovo v1.2": {
+      "shared_non_exact_count": 30130,
+      "dflownovo_aa_f1_pct": 53.04,
+      "baseline_aa_f1_pct": 45.9,
+      "dflownovo_advantage_pct": 7.14
+    },
+    "InstaNovo+": {
+      "shared_non_exact_count": 30442,
+      "dflownovo_aa_f1_pct": 52.9,
+      "baseline_aa_f1_pct": 53.82,
+      "dflownovo_advantage_pct": -0.92
+    },
+    "Casanovo v5.2.1": {
+      "shared_non_exact_count": 33147,
+      "dflownovo_aa_f1_pct": 54.67,
+      "baseline_aa_f1_pct": 49.06,
+      "dflownovo_advantage_pct": 5.6
+    }
+  },
+  "length_stratified": {
+    "DFlowNovo": {
+      "1--6": {
+        "count": 1281,
+        "peptide_acc_il": 71.9,
+        "peptide_acc_ci95": [
+          69.56,
+          74.63
+        ],
+        "mass_match": 71.98,
+        "aa_f1": 85.7,
+        "aa_f1_ci95": [
+          84.33,
+          87.07
+        ]
+      },
+      "7--10": {
+        "count": 14819,
+        "peptide_acc_il": 87.7,
+        "peptide_acc_ci95": [
+          87.19,
+          88.27
+        ],
+        "mass_match": 89.08,
+        "aa_f1": 93.44,
+        "aa_f1_ci95": [
+          93.06,
+          93.78
+        ]
+      },
+      "11--14": {
+        "count": 29013,
+        "peptide_acc_il": 82.67,
+        "peptide_acc_ci95": [
+          82.25,
+          83.07
+        ],
+        "mass_match": 84.65,
+        "aa_f1": 93.07,
+        "aa_f1_ci95": [
+          92.85,
+          93.34
+        ]
+      },
+      "15--18": {
+        "count": 26621,
+        "peptide_acc_il": 74.81,
+        "peptide_acc_ci95": [
+          74.27,
+          75.32
+        ],
+        "mass_match": 76.82,
+        "aa_f1": 91.21,
+        "aa_f1_ci95": [
+          90.97,
+          91.48
+        ]
+      },
+      "19--22": {
+        "count": 16891,
+        "peptide_acc_il": 58.22,
+        "peptide_acc_ci95": [
+          57.43,
+          58.9
+        ],
+        "mass_match": 60.51,
+        "aa_f1": 86.74,
+        "aa_f1_ci95": [
+          86.41,
+          87.1
+        ]
+      },
+      "23--30": {
+        "count": 15538,
+        "peptide_acc_il": 36.9,
+        "peptide_acc_ci95": [
+          36.04,
+          37.68
+        ],
+        "mass_match": 37.93,
+        "aa_f1": 75.49,
+        "aa_f1_ci95": [
+          75.04,
+          75.93
+        ]
+      },
+      "31--50": {
+        "count": 6866,
+        "peptide_acc_il": 3.28,
+        "peptide_acc_ci95": [
+          2.81,
+          3.67
+        ],
+        "mass_match": 3.47,
+        "aa_f1": 43.78,
+        "aa_f1_ci95": [
+          43.14,
+          44.43
+        ]
+      }
+    },
+    "pi-PrimeNovo (PMC)": {
+      "1--6": {
+        "count": 1281,
+        "peptide_acc_il": 90.71,
+        "peptide_acc_ci95": [
+          88.99,
+          92.27
+        ],
+        "mass_match": 90.87,
+        "aa_f1": 93.85,
+        "aa_f1_ci95": [
+          92.64,
+          94.94
+        ]
+      },
+      "7--10": {
+        "count": 14819,
+        "peptide_acc_il": 87.63,
+        "peptide_acc_ci95": [
+          87.14,
+          88.2
+        ],
+        "mass_match": 88.87,
+        "aa_f1": 92.13,
+        "aa_f1_ci95": [
+          91.74,
+          92.47
+        ]
+      },
+      "11--14": {
+        "count": 29013,
+        "peptide_acc_il": 84.53,
+        "peptide_acc_ci95": [
+          84.13,
+          84.91
+        ],
+        "mass_match": 86.13,
+        "aa_f1": 92.13,
+        "aa_f1_ci95": [
+          91.84,
+          92.39
+        ]
+      },
+      "15--18": {
+        "count": 26621,
+        "peptide_acc_il": 77.39,
+        "peptide_acc_ci95": [
+          76.89,
+          77.89
+        ],
+        "mass_match": 79.42,
+        "aa_f1": 90.74,
+        "aa_f1_ci95": [
+          90.46,
+          91.04
+        ]
+      },
+      "19--22": {
+        "count": 16891,
+        "peptide_acc_il": 63.66,
+        "peptide_acc_ci95": [
+          62.96,
+          64.35
+        ],
+        "mass_match": 65.5,
+        "aa_f1": 85.15,
+        "aa_f1_ci95": [
+          84.8,
+          85.58
+        ]
+      },
+      "23--30": {
+        "count": 15538,
+        "peptide_acc_il": 40.14,
+        "peptide_acc_ci95": [
+          39.26,
+          40.86
+        ],
+        "mass_match": 41.55,
+        "aa_f1": 72.64,
+        "aa_f1_ci95": [
+          72.13,
+          73.12
+        ]
+      },
+      "31--50": {
+        "count": 6866,
+        "peptide_acc_il": 4.15,
+        "peptide_acc_ci95": [
+          3.71,
+          4.63
+        ],
+        "mass_match": 4.37,
+        "aa_f1": 37.31,
+        "aa_f1_ci95": [
+          36.72,
+          38.05
+        ]
+      }
+    },
+    "pi-PrimeNovo (CTC)": {
+      "1--6": {
+        "count": 1281,
+        "peptide_acc_il": 85.4,
+        "peptide_acc_ci95": [
+          83.29,
+          87.28
+        ],
+        "mass_match": 85.48,
+        "aa_f1": 93.2,
+        "aa_f1_ci95": [
+          92.17,
+          94.2
+        ]
+      },
+      "7--10": {
+        "count": 14819,
+        "peptide_acc_il": 86.03,
+        "peptide_acc_ci95": [
+          85.48,
+          86.6
+        ],
+        "mass_match": 87.23,
+        "aa_f1": 92.2,
+        "aa_f1_ci95": [
+          91.8,
+          92.54
+        ]
+      },
+      "11--14": {
+        "count": 29013,
+        "peptide_acc_il": 81.39,
+        "peptide_acc_ci95": [
+          80.98,
+          81.83
+        ],
+        "mass_match": 82.83,
+        "aa_f1": 92.17,
+        "aa_f1_ci95": [
+          91.93,
+          92.43
+        ]
+      },
+      "15--18": {
+        "count": 26621,
+        "peptide_acc_il": 72.68,
+        "peptide_acc_ci95": [
+          72.17,
+          73.22
+        ],
+        "mass_match": 74.41,
+        "aa_f1": 91.08,
+        "aa_f1_ci95": [
+          90.8,
+          91.34
+        ]
+      },
+      "19--22": {
+        "count": 16891,
+        "peptide_acc_il": 57.91,
+        "peptide_acc_ci95": [
+          57.14,
+          58.66
+        ],
+        "mass_match": 59.31,
+        "aa_f1": 86.82,
+        "aa_f1_ci95": [
+          86.46,
+          87.21
+        ]
+      },
+      "23--30": {
+        "count": 15538,
+        "peptide_acc_il": 34.01,
+        "peptide_acc_ci95": [
+          33.21,
+          34.77
+        ],
+        "mass_match": 35.01,
+        "aa_f1": 75.4,
+        "aa_f1_ci95": [
+          74.91,
+          75.87
+        ]
+      },
+      "31--50": {
+        "count": 6866,
+        "peptide_acc_il": 2.61,
+        "peptide_acc_ci95": [
+          2.27,
+          3.0
+        ],
+        "mass_match": 2.68,
+        "aa_f1": 43.67,
+        "aa_f1_ci95": [
+          42.98,
+          44.28
+        ]
+      }
+    },
+    "InstaNovo + InstaNovo+": {
+      "1--6": {
+        "count": 1281,
+        "peptide_acc_il": 71.51,
+        "peptide_acc_ci95": [
+          68.85,
+          73.77
+        ],
+        "mass_match": 71.58,
+        "aa_f1": 80.16,
+        "aa_f1_ci95": [
+          78.04,
+          81.99
+        ]
+      },
+      "7--10": {
+        "count": 14819,
+        "peptide_acc_il": 88.43,
+        "peptide_acc_ci95": [
+          87.94,
+          88.95
+        ],
+        "mass_match": 89.45,
+        "aa_f1": 92.88,
+        "aa_f1_ci95": [
+          92.53,
+          93.25
+        ]
+      },
+      "11--14": {
+        "count": 29013,
+        "peptide_acc_il": 84.94,
+        "peptide_acc_ci95": [
+          84.53,
+          85.33
+        ],
+        "mass_match": 86.26,
+        "aa_f1": 92.93,
+        "aa_f1_ci95": [
+          92.67,
+          93.17
+        ]
+      },
+      "15--18": {
+        "count": 26621,
+        "peptide_acc_il": 77.19,
+        "peptide_acc_ci95": [
+          76.66,
+          77.66
+        ],
+        "mass_match": 78.52,
+        "aa_f1": 91.21,
+        "aa_f1_ci95": [
+          90.95,
+          91.49
+        ]
+      },
+      "19--22": {
+        "count": 16891,
+        "peptide_acc_il": 63.6,
+        "peptide_acc_ci95": [
+          62.91,
+          64.27
+        ],
+        "mass_match": 65.03,
+        "aa_f1": 86.6,
+        "aa_f1_ci95": [
+          86.18,
+          86.94
+        ]
+      },
+      "23--30": {
+        "count": 15538,
+        "peptide_acc_il": 39.99,
+        "peptide_acc_ci95": [
+          39.28,
+          40.66
+        ],
+        "mass_match": 40.64,
+        "aa_f1": 73.39,
+        "aa_f1_ci95": [
+          72.87,
+          73.94
+        ]
+      },
+      "31--50": {
+        "count": 6866,
+        "peptide_acc_il": 5.65,
+        "peptide_acc_ci95": [
+          5.04,
+          6.23
+        ],
+        "mass_match": 5.78,
+        "aa_f1": 42.05,
+        "aa_f1_ci95": [
+          41.27,
+          42.75
+        ]
+      }
+    },
+    "InstaNovo v1.2": {
+      "1--6": {
+        "count": 1281,
+        "peptide_acc_il": 71.27,
+        "peptide_acc_ci95": [
+          68.7,
+          73.85
+        ],
+        "mass_match": 72.76,
+        "aa_f1": 80.21,
+        "aa_f1_ci95": [
+          78.33,
+          82.11
+        ]
+      },
+      "7--10": {
+        "count": 14819,
+        "peptide_acc_il": 87.73,
+        "peptide_acc_ci95": [
+          87.18,
+          88.28
+        ],
+        "mass_match": 88.93,
+        "aa_f1": 92.68,
+        "aa_f1_ci95": [
+          92.25,
+          93.01
+        ]
+      },
+      "11--14": {
+        "count": 29013,
+        "peptide_acc_il": 83.65,
+        "peptide_acc_ci95": [
+          83.21,
+          84.07
+        ],
+        "mass_match": 85.51,
+        "aa_f1": 92.65,
+        "aa_f1_ci95": [
+          92.4,
+          92.92
+        ]
+      },
+      "15--18": {
+        "count": 26621,
+        "peptide_acc_il": 74.31,
+        "peptide_acc_ci95": [
+          73.76,
+          74.8
+        ],
+        "mass_match": 76.77,
+        "aa_f1": 90.43,
+        "aa_f1_ci95": [
+          90.14,
+          90.69
+        ]
+      },
+      "19--22": {
+        "count": 16891,
+        "peptide_acc_il": 60.88,
+        "peptide_acc_ci95": [
+          60.18,
+          61.63
+        ],
+        "mass_match": 63.03,
+        "aa_f1": 84.72,
+        "aa_f1_ci95": [
+          84.27,
+          85.13
+        ]
+      },
+      "23--30": {
+        "count": 15538,
+        "peptide_acc_il": 37.36,
+        "peptide_acc_ci95": [
+          36.66,
+          38.18
+        ],
+        "mass_match": 38.16,
+        "aa_f1": 69.04,
+        "aa_f1_ci95": [
+          68.57,
+          69.53
+        ]
+      },
+      "31--50": {
+        "count": 6866,
+        "peptide_acc_il": 4.84,
+        "peptide_acc_ci95": [
+          4.33,
+          5.39
+        ],
+        "mass_match": 5.13,
+        "aa_f1": 36.93,
+        "aa_f1_ci95": [
+          36.24,
+          37.47
+        ]
+      }
+    },
+    "InstaNovo+": {
+      "1--6": {
+        "count": 1281,
+        "peptide_acc_il": 45.04,
+        "peptide_acc_ci95": [
+          42.23,
+          47.62
+        ],
+        "mass_match": 45.2,
+        "aa_f1": 65.91,
+        "aa_f1_ci95": [
+          63.94,
+          67.85
+        ]
+      },
+      "7--10": {
+        "count": 14819,
+        "peptide_acc_il": 86.56,
+        "peptide_acc_ci95": [
+          86.0,
+          87.15
+        ],
+        "mass_match": 87.72,
+        "aa_f1": 91.53,
+        "aa_f1_ci95": [
+          91.08,
+          91.87
+        ]
+      },
+      "11--14": {
+        "count": 29013,
+        "peptide_acc_il": 82.38,
+        "peptide_acc_ci95": [
+          81.94,
+          82.74
+        ],
+        "mass_match": 83.86,
+        "aa_f1": 91.47,
+        "aa_f1_ci95": [
+          91.17,
+          91.73
+        ]
+      },
+      "15--18": {
+        "count": 26621,
+        "peptide_acc_il": 74.52,
+        "peptide_acc_ci95": [
+          73.98,
+          75.05
+        ],
+        "mass_match": 75.95,
+        "aa_f1": 90.21,
+        "aa_f1_ci95": [
+          89.91,
+          90.5
+        ]
+      },
+      "19--22": {
+        "count": 16891,
+        "peptide_acc_il": 60.96,
+        "peptide_acc_ci95": [
+          60.26,
+          61.63
+        ],
+        "mass_match": 62.63,
+        "aa_f1": 86.65,
+        "aa_f1_ci95": [
+          86.28,
+          87.03
+        ]
+      },
+      "23--30": {
+        "count": 15538,
+        "peptide_acc_il": 38.08,
+        "peptide_acc_ci95": [
+          37.24,
+          38.86
+        ],
+        "mass_match": 38.81,
+        "aa_f1": 75.52,
+        "aa_f1_ci95": [
+          74.99,
+          75.98
+        ]
+      },
+      "31--50": {
+        "count": 6866,
+        "peptide_acc_il": 5.24,
+        "peptide_acc_ci95": [
+          4.73,
+          5.75
+        ],
+        "mass_match": 5.43,
+        "aa_f1": 48.41,
+        "aa_f1_ci95": [
+          47.78,
+          49.18
+        ]
+      }
+    },
+    "Casanovo v5.2.1": {
+      "1--6": {
+        "count": 1281,
+        "peptide_acc_il": 66.59,
+        "peptide_acc_ci95": [
+          64.01,
+          69.32
+        ],
+        "mass_match": 66.67,
+        "aa_f1": 87.88,
+        "aa_f1_ci95": [
+          86.46,
+          89.34
+        ]
+      },
+      "7--10": {
+        "count": 14819,
+        "peptide_acc_il": 82.31,
+        "peptide_acc_ci95": [
+          81.65,
+          83.0
+        ],
+        "mass_match": 83.35,
+        "aa_f1": 88.16,
+        "aa_f1_ci95": [
+          87.7,
+          88.68
+        ]
+      },
+      "11--14": {
+        "count": 29013,
+        "peptide_acc_il": 77.49,
+        "peptide_acc_ci95": [
+          77.01,
+          77.95
+        ],
+        "mass_match": 78.62,
+        "aa_f1": 88.17,
+        "aa_f1_ci95": [
+          87.8,
+          88.5
+        ]
+      },
+      "15--18": {
+        "count": 26621,
+        "peptide_acc_il": 68.16,
+        "peptide_acc_ci95": [
+          67.59,
+          68.72
+        ],
+        "mass_match": 69.66,
+        "aa_f1": 86.97,
+        "aa_f1_ci95": [
+          86.64,
+          87.31
+        ]
+      },
+      "19--22": {
+        "count": 16891,
+        "peptide_acc_il": 50.16,
+        "peptide_acc_ci95": [
+          49.43,
+          50.8
+        ],
+        "mass_match": 52.21,
+        "aa_f1": 82.15,
+        "aa_f1_ci95": [
+          81.76,
+          82.56
+        ]
+      },
+      "23--30": {
+        "count": 15538,
+        "peptide_acc_il": 27.24,
+        "peptide_acc_ci95": [
+          26.57,
+          27.98
+        ],
+        "mass_match": 28.04,
+        "aa_f1": 69.63,
+        "aa_f1_ci95": [
+          69.16,
+          70.12
+        ]
+      },
+      "31--50": {
+        "count": 6866,
+        "peptide_acc_il": 2.75,
+        "peptide_acc_ci95": [
+          2.36,
+          3.13
+        ],
+        "mass_match": 2.85,
+        "aa_f1": 40.26,
+        "aa_f1_ci95": [
+          39.57,
+          40.95
+        ]
+      }
+    }
+  },
+  "precision_coverage": {
+    "DFlowNovo": {
+      "auc_peptide_il": 0.886591,
+      "auc_residue": 0.953719,
+      "peptide_prec_at_50cov": 92.21,
+      "residue_prec_at_50cov": 97.41
+    },
+    "pi-PrimeNovo (PMC)": {
+      "auc_peptide_il": 0.9205,
+      "auc_residue": 0.964323,
+      "peptide_prec_at_50cov": 96.79,
+      "residue_prec_at_50cov": 98.52
+    },
+    "pi-PrimeNovo (CTC)": {
+      "auc_peptide_il": 0.901436,
+      "auc_residue": 0.967276,
+      "peptide_prec_at_50cov": 95.6,
+      "residue_prec_at_50cov": 98.64
+    },
+    "InstaNovo + InstaNovo+": {
+      "auc_peptide_il": 0.901382,
+      "auc_residue": 0.96498,
+      "peptide_prec_at_50cov": 92.99,
+      "residue_prec_at_50cov": 98.11
+    },
+    "InstaNovo v1.2": {
+      "auc_peptide_il": 0.882892,
+      "auc_residue": 0.959796,
+      "peptide_prec_at_50cov": 91.0,
+      "residue_prec_at_50cov": 97.86
+    },
+    "InstaNovo+": {
+      "auc_peptide_il": 0.885462,
+      "auc_residue": 0.95929,
+      "peptide_prec_at_50cov": 91.46,
+      "residue_prec_at_50cov": 97.37
+    },
+    "Casanovo v5.2.1": {
+      "auc_peptide_il": 0.86341,
+      "auc_residue": 0.942089,
+      "peptide_prec_at_50cov": 92.31,
+      "residue_prec_at_50cov": 96.97
+    }
+  },
+  "mcnemar_paired_tests": {
+    "DFlowNovo_vs_pi_PrimeNovo_PMC_exact_il": {
+      "discordant_a_not_b": 4778,
+      "discordant_b_not_a": 7716,
+      "chi2_stat": 690.4089162798143,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 4778,
+      "c_b_only": 7716,
+      "chi2": 690.4089162798143,
+      "diff_pct": -2.65,
+      "paired_se_pct": 0.1,
+      "paired_ci95_pct": [
+        -2.84,
+        -2.45
+      ]
+    },
+    "DFlowNovo_vs_pi_PrimeNovo_PMC_mass_match": {
+      "discordant_a_not_b": 4273,
+      "discordant_b_not_a": 7072,
+      "chi2_stat": 690.0664609960335,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 4273,
+      "c_b_only": 7072,
+      "chi2": 690.0664609960335,
+      "diff_pct": -2.52,
+      "paired_se_pct": 0.096,
+      "paired_ci95_pct": [
+        -2.71,
+        -2.33
+      ]
+    },
+    "DFlowNovo_vs_pi_PrimeNovo_CTC_exact_il": {
+      "discordant_a_not_b": 6819,
+      "discordant_b_not_a": 5258,
+      "chi2_stat": 201.5069967707212,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 6819,
+      "c_b_only": 5258,
+      "chi2": 201.5069967707212,
+      "diff_pct": 1.41,
+      "paired_se_pct": 0.099,
+      "paired_ci95_pct": [
+        1.21,
+        1.6
+      ]
+    },
+    "DFlowNovo_vs_pi_PrimeNovo_CTC_mass_match": {
+      "discordant_a_not_b": 6547,
+      "discordant_b_not_a": 4567,
+      "chi2_stat": 352.38806910203346,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 6547,
+      "c_b_only": 4567,
+      "chi2": 352.38806910203346,
+      "diff_pct": 1.78,
+      "paired_se_pct": 0.095,
+      "paired_ci95_pct": [
+        1.6,
+        1.97
+      ]
+    },
+    "DFlowNovo_vs_InstaNovo_Plus_InstaNovoPlus_exact_il": {
+      "discordant_a_not_b": 4943,
+      "discordant_b_not_a": 7890,
+      "chi2_stat": 676.2967349801294,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 4943,
+      "c_b_only": 7890,
+      "chi2": 676.2967349801294,
+      "diff_pct": -2.65,
+      "paired_se_pct": 0.102,
+      "paired_ci95_pct": [
+        -2.85,
+        -2.45
+      ]
+    },
+    "DFlowNovo_vs_InstaNovo_Plus_InstaNovoPlus_mass_match": {
+      "discordant_a_not_b": 4870,
+      "discordant_b_not_a": 7184,
+      "chi2_stat": 443.8334992533599,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 4870,
+      "c_b_only": 7184,
+      "chi2": 443.8334992533599,
+      "diff_pct": -2.08,
+      "paired_se_pct": 0.099,
+      "paired_ci95_pct": [
+        -2.28,
+        -1.89
+      ]
+    },
+    "DFlowNovo_vs_InstaNovo_v1.2_exact_il": {
+      "discordant_a_not_b": 6516,
+      "discordant_b_not_a": 7288,
+      "chi2_stat": 43.062952767313824,
+      "p_value": 5.3006488087703474e-11,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 6516,
+      "c_b_only": 7288,
+      "chi2": 43.062952767313824,
+      "diff_pct": -0.7,
+      "paired_se_pct": 0.106,
+      "paired_ci95_pct": [
+        -0.9,
+        -0.49
+      ]
+    },
+    "DFlowNovo_vs_InstaNovo_v1.2_mass_match": {
+      "discordant_a_not_b": 5954,
+      "discordant_b_not_a": 6752,
+      "chi2_stat": 49.99283802927751,
+      "p_value": 1.543098981926505e-12,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 5954,
+      "c_b_only": 6752,
+      "chi2": 49.99283802927751,
+      "diff_pct": -0.72,
+      "paired_se_pct": 0.102,
+      "paired_ci95_pct": [
+        -0.92,
+        -0.52
+      ]
+    },
+    "DFlowNovo_vs_InstaNovoPlus_exact_il": {
+      "discordant_a_not_b": 6872,
+      "discordant_b_not_a": 6976,
+      "chi2_stat": 0.7661034084344309,
+      "p_value": 0.3814251999699937,
+      "significant_at_05": false,
+      "significant_at_01": false,
+      "b_a_only": 6872,
+      "c_b_only": 6976,
+      "chi2": 0.7661034084344309,
+      "diff_pct": -0.09,
+      "paired_se_pct": 0.106,
+      "paired_ci95_pct": [
+        -0.3,
+        0.11
+      ]
+    },
+    "DFlowNovo_vs_InstaNovoPlus_mass_match": {
+      "discordant_a_not_b": 6620,
+      "discordant_b_not_a": 6244,
+      "chi2_stat": 10.931669776119403,
+      "p_value": 0.0009453425620665756,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 6620,
+      "c_b_only": 6244,
+      "chi2": 10.931669776119403,
+      "diff_pct": 0.34,
+      "paired_se_pct": 0.102,
+      "paired_ci95_pct": [
+        0.14,
+        0.54
+      ]
+    },
+    "DFlowNovo_vs_Casanovo_v5.2.1_exact_il": {
+      "discordant_a_not_b": 11308,
+      "discordant_b_not_a": 4271,
+      "chi2_stat": 3177.6940753578533,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 11308,
+      "c_b_only": 4271,
+      "chi2": 3177.6940753578533,
+      "diff_pct": 6.34,
+      "paired_se_pct": 0.111,
+      "paired_ci95_pct": [
+        6.12,
+        6.56
+      ]
+    },
+    "DFlowNovo_vs_Casanovo_v5.2.1_mass_match": {
+      "discordant_a_not_b": 11197,
+      "discordant_b_not_a": 3642,
+      "chi2_stat": 3845.4691016914885,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 11197,
+      "c_b_only": 3642,
+      "chi2": 3845.4691016914885,
+      "diff_pct": 6.8,
+      "paired_se_pct": 0.108,
+      "paired_ci95_pct": [
+        6.59,
+        7.02
+      ]
+    },
+    "DFlowNovo_C16_vs_SeqGreedy_C1_exact_il": {
+      "discordant_a_not_b": 6962,
+      "discordant_b_not_a": 715,
+      "chi2_stat": 5081.739742086753,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 6962,
+      "c_b_only": 715,
+      "chi2": 5081.739742086753,
+      "diff_pct": 5.63,
+      "paired_se_pct": 0.077,
+      "paired_ci95_pct": [
+        5.48,
+        5.78
+      ]
+    },
+    "SeqKnap_NoSnap_vs_ParKnap_NoSnap_exact_il": {
+      "discordant_a_not_b": 644,
+      "discordant_b_not_a": 31,
+      "chi2_stat": 554.88,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 644,
+      "c_b_only": 31,
+      "chi2": 554.88,
+      "diff_pct": 0.55,
+      "paired_se_pct": 0.023,
+      "paired_ci95_pct": [
+        0.51,
+        0.6
+      ]
+    },
+    "SeqKnap_NoSnap_vs_ParKnap_NoSnap_pmass_ok": {
+      "discordant_a_not_b": 25100,
+      "discordant_b_not_a": 2,
+      "chi2_stat": 25092.000995936578,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 25100,
+      "c_b_only": 2,
+      "chi2": 25092.000995936578,
+      "diff_pct": 22.6,
+      "paired_se_pct": 0.126,
+      "paired_ci95_pct": [
+        22.36,
+        22.85
+      ]
+    },
+    "SeqKnap_Snap_vs_ParKnap_Snap_exact_il": {
+      "discordant_a_not_b": 270,
+      "discordant_b_not_a": 251,
+      "chi2_stat": 0.6218809980806143,
+      "p_value": 0.4303491530669563,
+      "significant_at_05": false,
+      "significant_at_01": false,
+      "b_a_only": 270,
+      "c_b_only": 251,
+      "chi2": 0.6218809980806143,
+      "diff_pct": 0.02,
+      "paired_se_pct": 0.021,
+      "paired_ci95_pct": [
+        -0.02,
+        0.06
+      ]
+    },
+    "SeqKnap_Snap_vs_ParKnap_Snap_pmass_ok": {
+      "discordant_a_not_b": 300,
+      "discordant_b_not_a": 13,
+      "chi2_stat": 261.3290734824281,
+      "p_value": 0.0,
+      "significant_at_05": true,
+      "significant_at_01": true,
+      "b_a_only": 300,
+      "c_b_only": 13,
+      "chi2": 261.3290734824281,
+      "diff_pct": 0.26,
+      "paired_se_pct": 0.016,
+      "paired_ci95_pct": [
+        0.23,
+        0.29
+      ]
+    }
+  }
+}

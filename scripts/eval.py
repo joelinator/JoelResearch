@@ -27,7 +27,12 @@ from eval.metrics import calibrate_score_threshold, compute_denovo_metrics, form
 from eval.plots import plot_pauc_curve
 from flow_matching.scheduler import cosine_scheduler
 from inference.knapsack_dp import ExactReachabilityDP
-from train.io import infer_model_config_from_checkpoint, load_checkpoint, load_models_from_checkpoint
+from train.io import (
+    infer_model_config_from_checkpoint,
+    load_checkpoint,
+    load_models_from_checkpoint,
+    resolve_default_checkpoint,
+)
 from train.factory import build_models
 
 
@@ -36,13 +41,14 @@ def parse_args():
     eval_cfg = DEFAULTS.eval
 
     parser = argparse.ArgumentParser(description="Evaluate DFM de novo peptide sequencing.")
-    parser.add_argument("--checkpoint", default=os.environ.get("CHECKPOINT"))
+    default_ckpt = resolve_default_checkpoint(Path(__file__).resolve().parent.parent)
+    parser.add_argument("--checkpoint", default=os.environ.get("CHECKPOINT", default_ckpt))
     parser.add_argument(
         "--dataset-name",
         "--dataset",
         dest="dataset_name",
-        default=os.environ.get("DATASET_NAME", data_cfg.dataset_repo),
-        help="Hugging Face dataset repository (e.g. InstaDeepAI/ms_ninespecies_benchmark or InstaDeepAI/ms_proteometools).",
+        default=os.environ.get("DATASET_NAME", "InstaDeepAI/ms_ninespecies_benchmark"),
+        help="Hugging Face dataset repository (default: InstaDeepAI/ms_ninespecies_benchmark).",
     )
     parser.add_argument("--split", default=os.environ.get("EVAL_SPLIT", data_cfg.test_split))
     parser.add_argument(
@@ -55,7 +61,7 @@ def parse_args():
     parser.add_argument("--num-workers", type=int, default=int(os.environ.get("NUM_WORKERS", eval_cfg.num_workers)))
     parser.add_argument("--cache-dir", default=os.environ.get("HF_DATASETS_CACHE", "data/cache"))
     parser.add_argument("--device", default=os.environ.get("DEVICE", "cuda" if torch.cuda.is_available() else "cpu"))
-    parser.add_argument("--num-steps", type=int, default=int(os.environ.get("INFERENCE_STEPS", 20)))
+    parser.add_argument("--num-steps", type=int, default=int(os.environ.get("INFERENCE_STEPS", eval_cfg.inference_steps)))
     parser.add_argument(
         "--noising-scheme",
         choices=["uniform", "mask"],
@@ -69,14 +75,14 @@ def parse_args():
     parser.add_argument(
         "--top-k-lengths",
         type=int,
-        default=int(os.environ.get("TOP_K_LENGTHS", 5)),
-        help="Number of top length candidates to decode in parallel (default: 5).",
+        default=int(os.environ.get("TOP_K_LENGTHS", eval_cfg.top_k_lengths)),
+        help="Number of top length candidates to decode in parallel (default: 4).",
     )
     parser.add_argument(
         "--length-beam-alpha",
         type=float,
-        default=float(os.environ.get("LENGTH_BEAM_ALPHA", 12.0)),
-        help="Weight for mass mismatch penalty in length beam score (default: 12.0).",
+        default=float(os.environ.get("LENGTH_BEAM_ALPHA", eval_cfg.length_beam_alpha)),
+        help="Weight for mass mismatch penalty in length beam score (default: 0.5).",
     )
     parser.add_argument(
         "--use-knapsack-filter",
@@ -94,8 +100,8 @@ def parse_args():
     parser.add_argument(
         "--knapsack-tol-da",
         type=float,
-        default=float(os.environ.get("KNAPSACK_TOL_DA", 0.5)),
-        help="Mass tolerance in Daltons for single remaining residue knapsack filter (default: 0.5 Da).",
+        default=float(os.environ.get("KNAPSACK_TOL_DA", eval_cfg.knapsack_tol_da)),
+        help="Mass tolerance in Daltons for dynamic knapsack filter (default: 0.10 Da).",
     )
     parser.add_argument(
         "--knapsack-guidance-penalty",
@@ -106,20 +112,20 @@ def parse_args():
     parser.add_argument(
         "--num-samples-per-length",
         type=int,
-        default=int(os.environ.get("NUM_SAMPLES_PER_LENGTH", 2)),
-        help="Number of stochastic trajectories to sample per length candidate for test-time reranking (default: 2).",
+        default=int(os.environ.get("NUM_SAMPLES_PER_LENGTH", eval_cfg.num_samples_per_length)),
+        help="Number of trajectories per length candidate for test-time reranking (default: 4).",
     )
     parser.add_argument(
         "--eta",
         type=float,
-        default=float(os.environ.get("ETA", 0.0)),
-        help="Detailed Balance stochasticity parameter (Campbell et al., arXiv:2402.04997). Default 0.0.",
+        default=float(os.environ.get("ETA", 0.15)),
+        help="Detailed Balance stochasticity parameter (Campbell et al., ICML 2024). Default 0.15.",
     )
     parser.add_argument(
         "--fragment-matching-weight",
         type=float,
-        default=float(os.environ.get("FRAGMENT_MATCHING_WEIGHT", 2.5)),
-        help="Weight beta for theoretical b/y fragment ion matching in beam scoring (default: 2.5).",
+        default=float(os.environ.get("FRAGMENT_MATCHING_WEIGHT", eval_cfg.fragment_matching_weight)),
+        help="Weight beta for theoretical b/y fragment ion matching in beam scoring (default: 0.5).",
     )
     parser.add_argument(
         "--decoding-strategy",
@@ -131,8 +137,8 @@ def parse_args():
     parser.add_argument(
         "--decoding-temperature",
         type=float,
-        default=float(os.environ.get("DECODING_TEMPERATURE", 0.5)),
-        help="Sampling temperature during inference (default: 0.5).",
+        default=float(os.environ.get("DECODING_TEMPERATURE", eval_cfg.decoding_temperature)),
+        help="Sampling temperature during inference (default: 0.7).",
     )
     parser.add_argument(
         "--length-weight",
@@ -164,7 +170,7 @@ def parse_args():
         dest="trypsin_prior",
         action="store_true",
         default=bool(int(os.environ.get("TRYPSIN_PRIOR", 1 if eval_cfg.trypsin_prior else 0))),
-        help="Apply enzymatic C-terminal cleavage prior bonus (K/R) in candidate scoring (default: True).",
+        help="Apply enzymatic C-terminal cleavage prior bonus (K/R) in candidate scoring (default: False).",
     )
     parser.add_argument(
         "--no-trypsin-prior",
@@ -232,8 +238,8 @@ def parse_args():
     )
     parser.add_argument(
         "--enzyme",
-        default="trypsin",
-        help="Digestion enzyme for evidence-conditioned cleavage prior ('trypsin' or 'none', default: trypsin).",
+        default="trypsin" if eval_cfg.trypsin_prior else "none",
+        help="Digestion enzyme for evidence-conditioned cleavage prior ('trypsin' or 'none', default: none).",
     )
     parser.add_argument(
         "--use-composite-ladders",
@@ -278,6 +284,35 @@ def parse_args():
         default=float(os.environ.get("ESM_LATE_STAGE_T", 0.75)),
         help="Flow time threshold for late-stage annealed ESM guidance (default: 0.75).",
     )
+    parser.add_argument(
+        "--use-sequential-knapsack",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enforce sequential within-step KnapsackDP updates during unmasking (default: True).",
+    )
+    parser.add_argument(
+        "--use-post-mass-snap",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable terminal 1/2-token precursor mass snapping fallback (default: True).",
+    )
+    parser.add_argument(
+        "--enforce-ptm-grammar",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enforce position-aware N-terminal PTM grammar during unmasking (default: True).",
+    )
+    parser.add_argument(
+        "--top-k-peaks",
+        type=int,
+        default=int(os.environ.get("TOP_K_PEAKS", 0)),
+        help="Maximum number of most intense MS2 peaks retained per spectrum (0 = auto-infer from checkpoint, fallback 400).",
+    )
+    parser.add_argument(
+        "--reranker",
+        default=os.environ.get("RERANKER", "models/listnet_reranker.pt"),
+        help="Path to frozen MassIVE-KB-trained candidate reranker (.pt), or 'none' to disable.",
+    )
     parser.add_argument("--no-amp", dest="amp", action="store_false", default=True, help="Disable automatic mixed precision (FP16/BF16)")
     return parser.parse_args()
 
@@ -290,11 +325,12 @@ def main():
 
     if device.type == "cuda":
         torch.set_float32_matmul_precision("high")
-        mem_frac = float(os.environ.get("CUDA_MEMORY_FRACTION", "0.10"))
-        try:
-            torch.cuda.set_per_process_memory_fraction(mem_frac, device.index if device.index is not None else 0)
-        except Exception:
-            pass
+        if "CUDA_MEMORY_FRACTION" in os.environ:
+            try:
+                mem_frac = float(os.environ["CUDA_MEMORY_FRACTION"])
+                torch.cuda.set_per_process_memory_fraction(mem_frac, device.index if device.index is not None else 0)
+            except Exception:
+                pass
 
     checkpoint = load_checkpoint(args.checkpoint, map_location=device)
     
@@ -319,6 +355,14 @@ def main():
         args.top_k_lengths = 1
         args.use_knapsack_filter = False
 
+    ckpt_args = checkpoint.get("hyper_parameters", {}).get("args", {}) if isinstance(checkpoint.get("hyper_parameters"), dict) else {}
+    effective_top_k = (
+        int(args.top_k_peaks)
+        if args.top_k_peaks > 0
+        else int(ckpt_args.get("top_k_peaks", DEFAULTS.data.top_k_peaks) or DEFAULTS.data.top_k_peaks)
+    )
+    args.top_k_peaks = effective_top_k
+
     loader = build_dataloader(
         ds,
         vocabulary,
@@ -326,9 +370,19 @@ def main():
         shuffle=False,
         num_workers=args.num_workers,
         pin_memory=(device.type == "cuda"),
+        top_k=effective_top_k,
         max_peptide_length=DEFAULTS.model.max_length if implicit_length else None,
     )
-    loader.dataset.top_k = DEFAULTS.data.top_k_peaks
+    loader.dataset.top_k = effective_top_k
+
+    reranker_model = None
+    if args.reranker and str(args.reranker).lower() != "none":
+        rp = Path(args.reranker)
+        if not rp.is_absolute():
+            rp = Path(__file__).resolve().parent.parent / rp
+        if rp.is_file():
+            from inference.reranker import CandidateReranker
+            reranker_model = CandidateReranker.load(rp, device=device)
 
     spectrum_encoder, length_predictor, decoder, guidance = build_models(vocabulary, device, model_cfg=model_cfg)
     load_models_from_checkpoint(
@@ -413,6 +467,8 @@ def main():
         eta=args.eta,
         enzyme=args.enzyme,
         use_composite_ladders=args.use_composite_ladders,
+        use_sequential_knapsack=args.use_sequential_knapsack,
+        use_post_mass_snap=args.use_post_mass_snap,
         implicit_length=implicit_length,
         esm_guidance_helper=esm_guidance_helper,
         esm_mode=args.esm_mode,
@@ -421,6 +477,8 @@ def main():
         length_weight=args.length_weight,
         terminal_weight=args.terminal_weight,
         hybrid_beam=args.hybrid_beam,
+        enforce_ptm_grammar=args.enforce_ptm_grammar,
+        reranker=reranker_model,
     )
 
     scores = np.asarray(details["scores"], dtype=np.float64)
@@ -451,17 +509,9 @@ def main():
     else:
         primary_threshold = calib_mass["threshold"]
 
-    # 3. Compute metrics: Unthresholded, Mass-Calibrated, Exact-Calibrated
-    metrics_unthresh = compute_denovo_metrics(
-        details["predictions"],
-        details["targets"],
-        predicted_lengths=details["predicted_lengths"],
-        target_lengths=details["target_lengths"],
-        scores=scores,
-        score_threshold=None,
-        aa_mass_tolerance=DEFAULTS.eval.aa_mass_tolerance,
-        prefix_mass_tolerance=DEFAULTS.eval.prefix_mass_tolerance,
-    )
+    # 3. Compute metrics: Unthresholded (already computed in raw_metrics), Mass-Calibrated, Exact-Calibrated
+    precursor_masses = details.get("precursor_masses")
+    metrics_unthresh = raw_metrics
 
     metrics_primary = compute_denovo_metrics(
         details["predictions"],
@@ -472,6 +522,8 @@ def main():
         score_threshold=primary_threshold,
         aa_mass_tolerance=DEFAULTS.eval.aa_mass_tolerance,
         prefix_mass_tolerance=DEFAULTS.eval.prefix_mass_tolerance,
+        precursor_masses=precursor_masses,
+        precursor_tol_da=args.knapsack_tol_da,
     )
 
     metrics_exact_calib = compute_denovo_metrics(
@@ -483,6 +535,8 @@ def main():
         score_threshold=calib_exact["threshold"],
         aa_mass_tolerance=DEFAULTS.eval.aa_mass_tolerance,
         prefix_mass_tolerance=DEFAULTS.eval.prefix_mass_tolerance,
+        precursor_masses=precursor_masses,
+        precursor_tol_da=args.knapsack_tol_da,
     )
 
     # 4. Print results
@@ -495,6 +549,8 @@ def main():
     print(f"Unthresholded Exact (Strict) Accuracy: {metrics_unthresh.exact_peptide_accuracy * 100:.2f}%")
     print(f"Unthresholded Exact (I/L Equiv) Acc:   {metrics_unthresh.exact_peptide_accuracy_il * 100:.2f}%")
     print(f"Unthresholded Mass-Based Accuracy:     {metrics_unthresh.mass_peptide_accuracy * 100:.2f}%")
+    print(f"Precursor Mass Conservation (<=tol):   {metrics_unthresh.precursor_mass_accuracy * 100:.2f}%")
+    print(f"Precursor Mass (+13C Isotope <=tol):   {metrics_unthresh.precursor_isotope_accuracy * 100:.2f}%")
     print(f"Unthresholded Length Accuracy:        {metrics_unthresh.length_accuracy * 100:.2f}%")
     print(f"Unthresholded Amino Acid F1:          {metrics_unthresh.aa_f1 * 100:.2f}%")
     print(f"Peptide PR-AUC (Mass-Based Match):    {metrics_unthresh.pr_auc_mass:.4f}")
@@ -503,6 +559,7 @@ def main():
     print(f"Precision-Coverage AUC (Mass-Based):  {metrics_unthresh.auc_mass:.4f}")
     print(f"pAUPCC80 (Mass-Based >= 80% P):       {metrics_unthresh.pauc80_mass:.4f}")
     print(f"Precision-Coverage AUC (Exact Match): {metrics_unthresh.auc_exact:.4f}")
+    print(f"Precision-Coverage AUC (Exact I=L):   {metrics_unthresh.auc_exact_il:.4f}")
     if metrics_unthresh.coverage_at_80 > 0:
         print(f"Coverage @ 80% Precision:             {metrics_unthresh.coverage_at_80 * 100:.2f}%")
         print(f"Coverage @ 90% Precision:             {metrics_unthresh.coverage_at_90 * 100:.2f}%")
@@ -528,9 +585,13 @@ def main():
     if args.output_json:
         output_path = Path(args.output_json)
         output_path.parent.mkdir(parents=True, exist_ok=True)
+        # Only apply thresholded metrics to top-level 'metrics' when an explicit threshold or subset calibration is supplied;
+        # otherwise report unthresholded corpus metrics at top-level so held-out 'test' runs never leak in-sample cutoffs.
+        use_thresh_top = (args.score_threshold is not None) or (args.calibrate_subset_batches is not None)
         results = {
-            "metrics": metrics_primary.to_dict(),
+            "metrics": metrics_primary.to_dict() if use_thresh_top else metrics_unthresh.to_dict(),
             "unthresholded_metrics": metrics_unthresh.to_dict(),
+            "thresholded_oracle_metrics": metrics_primary.to_dict(),
             "exact_calibrated_metrics": metrics_exact_calib.to_dict(),
             "stratified_breakdown": details.get("stratified_breakdown"),
             "elapsed_time": details.get("elapsed_time"),
@@ -541,13 +602,16 @@ def main():
                 "checkpoint": args.checkpoint,
                 "split": args.split,
                 "batch_size": args.batch_size,
+                "top_k_peaks": args.top_k_peaks,
                 "guidance_scale": args.guidance_scale,
                 "inference_steps": args.num_steps,
                 "top_k_lengths": args.top_k_lengths,
                 "length_beam_alpha": args.length_beam_alpha,
                 "target_precision": args.target_precision,
-                "score_threshold": primary_threshold,
+                "score_threshold": primary_threshold if use_thresh_top else None,
                 "use_exact_dp_knapsack": args.use_exact_dp_knapsack,
+                "use_sequential_knapsack": args.use_sequential_knapsack,
+                "use_post_mass_snap": args.use_post_mass_snap,
                 "knapsack_guidance_penalty": args.knapsack_guidance_penalty,
                 "enzyme": args.enzyme,
                 "use_composite_ladders": args.use_composite_ladders,

@@ -38,15 +38,14 @@ from train.io import load_checkpoint, load_models_from_checkpoint
 # Global device and cached model instances
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 CACHED_MODELS = {}
-HF_MODEL_REPO = "joelinator/dflow-novo-model"
-CANONICAL_CKPT = "frozen_production_model.ckpt"
-FALLBACK_CKPT = "ptm_extended_warmstart.ckpt"
+HF_MODEL_REPO = os.environ.get("DFM_HF_MODEL_REPO", "anonymous/dflow-novo-model")
+CANONICAL_CKPT = "dfm_massive_kb_v2.ckpt"
+FALLBACK_CKPT = "dfm_massive_kb.ckpt"
 VOCAB_FILENAME = "vocabulary.json"
 
 MODEL_CHOICES = {
-    "Production Model (HC-PT + Nine-Species)": "frozen_production_model.ckpt",
-    "MassIVE-KB Pretrained Model (Human 28M)": "dfm_massive_kb.ckpt",
-    "PTM Extended Model": "ptm_extended_warmstart.ckpt",
+    "DFlowNovo v2 (MassIVE-KB Masked-ELBO + WSD)": "dfm_massive_kb_v2.ckpt",
+    "DFlowNovo v1 (MassIVE-KB Pre-WSD Base)": "dfm_massive_kb.ckpt",
 }
 
 

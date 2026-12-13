@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VENV_PYTHON="/home/joelgedeon_aims_ac_za/dfm-joelresearch/.venv/bin/python"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${REPO_ROOT}"
+VENV_PYTHON="${REPO_ROOT}/.venv/bin/python"
 CKPT="artifacts/canonical_reproduction/stage3_stratified/checkpoints/best-hcpt-stratified-epoch=04-exact=0.3799.ckpt"
 OUT_DIR="artifacts/eval_beam_rerank_hcpt_base"
 mkdir -p "${OUT_DIR}"
