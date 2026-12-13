@@ -34,18 +34,23 @@ def append_jsonl(path: Path, payload: dict) -> None:
     with path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(_to_builtin(payload)) + "\n")
 
+GITHUB_RELEASE_BASE = "https://github.com/joelinator/JoelResearch/releases/download"
+HF_MODEL_REPO = os.environ.get("DFLOWNOVO_HF_MODEL_REPO", "joelinator/dflow-novo-model")
+
 OFFICIAL_CHECKPOINTS: dict[str, dict[str, Any]] = {
     "dfm_massive_kb_v3_final_ema.ckpt": {
         "tag": "v0.4.0",
-        "url": os.environ.get("DFLOWNOVO_MASSIVEKB_V3_URL", ""),
+        "url": os.environ.get(
+            "DFLOWNOVO_MASSIVEKB_V3_URL",
+            f"{GITHUB_RELEASE_BASE}/v0.4.0/dfm_massive_kb_v3_final_ema.ckpt",
+        ),
+        "hf_filename": "dfm_massive_kb_v3_final_ema.ckpt",
         "size": 238054179,
         "description": "DFlowNovo v3 pure from-scratch MassIVE-KB model (1<=L<=50, top_k_peaks=400, 59.5M params, Rao-Blackwellized ELBO + WSD EMA)",
         "aliases": [
             "v3",
             "massive-kb-v3",
             "massive_kb_v3",
-            "dfm_massive_kb_v3",
-            "dfm_massive_kb_v3.ckpt",
             "dfm_massive_kb_v3_final_ema",
             "dfm_massive_kb_v3_final_ema.ckpt",
             "DFlowNovo-v3",
@@ -53,9 +58,72 @@ OFFICIAL_CHECKPOINTS: dict[str, dict[str, Any]] = {
         ],
         "local_relpaths": [
             "models/dfm_massive_kb_v3_final_ema.ckpt",
-            "models/dfm_massive_kb_v3.ckpt",
             "checkpoints/dfm_massive_kb_v3_final_ema.ckpt",
+        ],
+    },
+    "dfm_massive_kb_v3.ckpt": {
+        "tag": "v0.4.0",
+        "url": os.environ.get(
+            "DFLOWNOVO_MASSIVEKB_V3_PHASE1_URL",
+            f"{GITHUB_RELEASE_BASE}/v0.4.0/dfm_massive_kb_v3.ckpt",
+        ),
+        "hf_filename": "dfm_massive_kb_v3.ckpt",
+        "size": 238052329,
+        "description": "DFlowNovo v3 Phase-1 / mid-WSD MassIVE-KB checkpoint (1<=L<=50, top_k_peaks=400, 59.5M params)",
+        "aliases": [
+            "v3-phase1",
+            "dfm_massive_kb_v3",
+            "dfm_massive_kb_v3.ckpt",
+        ],
+        "local_relpaths": [
+            "models/dfm_massive_kb_v3.ckpt",
             "checkpoints/dfm_massive_kb_v3.ckpt",
+        ],
+    },
+    "listnet_reranker.pt": {
+        "tag": "v0.4.0",
+        "url": os.environ.get(
+            "DFLOWNOVO_RERANKER_URL",
+            f"{GITHUB_RELEASE_BASE}/v0.4.0/listnet_reranker.pt",
+        ),
+        "hf_filename": "listnet_reranker.pt",
+        "size": 5290892,
+        "description": "DFlowNovo v3 protease-agnostic MassIVE-KB contrastive hybrid reranker (4-seed Set Transformer + 1,220 TensorTreeEnsemble GBDTs)",
+        "aliases": [
+            "reranker",
+            "listnet_reranker",
+            "listnet_reranker.pt",
+            "listnet_reranker_no_trypsin",
+            "listnet_reranker_no_trypsin.pt",
+            "listnet_reranker_v3_contrastive_no_trypsin",
+            "listnet_reranker_v3_contrastive_no_trypsin.pt",
+        ],
+        "local_relpaths": [
+            "models/listnet_reranker.pt",
+            "models/listnet_reranker_no_trypsin.pt",
+            "models/listnet_reranker_v3_contrastive_no_trypsin.pt",
+            "checkpoints/listnet_reranker.pt",
+        ],
+    },
+    "listnet_reranker_with_trypsin.pt": {
+        "tag": "v0.4.0",
+        "url": os.environ.get(
+            "DFLOWNOVO_RERANKER_TRYPSIN_URL",
+            f"{GITHUB_RELEASE_BASE}/v0.4.0/listnet_reranker_with_trypsin.pt",
+        ),
+        "hf_filename": "listnet_reranker_with_trypsin.pt",
+        "size": 5291214,
+        "description": "DFlowNovo v3 tryptic-prior MassIVE-KB contrastive hybrid reranker",
+        "aliases": [
+            "listnet_reranker_with_trypsin",
+            "listnet_reranker_with_trypsin.pt",
+            "listnet_reranker_v3_contrastive_with_trypsin",
+            "listnet_reranker_v3_contrastive_with_trypsin.pt",
+        ],
+        "local_relpaths": [
+            "models/listnet_reranker_with_trypsin.pt",
+            "models/listnet_reranker_v3_contrastive_with_trypsin.pt",
+            "checkpoints/listnet_reranker_with_trypsin.pt",
         ],
     },
     "dfm_massive_kb_v2.ckpt": {
@@ -77,8 +145,12 @@ OFFICIAL_CHECKPOINTS: dict[str, dict[str, Any]] = {
     },
     "dfm_massive_kb.ckpt": {
         "tag": "v0.3.0",
-        "url": os.environ.get("DFLOWNOVO_MASSIVEKB_URL", ""),
-        "size": 238064830,
+        "url": os.environ.get(
+            "DFLOWNOVO_MASSIVEKB_URL",
+            f"{GITHUB_RELEASE_BASE}/v0.3.0/dfm_massive_kb.ckpt",
+        ),
+        "hf_filename": "dfm_massive_kb.ckpt",
+        "size": 238063513,
         "description": "MassIVE-KB model (max length 50, 59.5M parameters, trained on 28.2M spectra)",
         "aliases": [
             "massive-kb",
@@ -110,7 +182,11 @@ OFFICIAL_CHECKPOINTS: dict[str, dict[str, Any]] = {
     },
     "dfm_balanced_best.ckpt": {
         "tag": "v0.2.0",
-        "url": os.environ.get("DFLOWNOVO_BALANCED_URL", ""),
+        "url": os.environ.get(
+            "DFLOWNOVO_BALANCED_URL",
+            f"{GITHUB_RELEASE_BASE}/v0.2.0/dfm_balanced_best.ckpt",
+        ),
+        "hf_filename": "dfm_balanced_best.ckpt",
         "size": 475945737,
         "description": "Nine-Species fine-tuned model (max length 30, 59.5M parameters)",
         "aliases": [
@@ -220,23 +296,31 @@ def ensure_checkpoint(
     if not force_download and p.is_file():
         return p.resolve()
 
+    def _norm(s: str) -> str:
+        s_low = s.lower().replace("-", "_").replace(" ", "_").strip()
+        if s_low.endswith(".ckpt"):
+            s_low = s_low[:-5]
+        elif s_low.endswith(".pt"):
+            s_low = s_low[:-3]
+        return s_low
+
     name_key = str(model_name_or_path).strip()
     file_stem_or_name = p.name.strip()
     candidates_to_match = {
         name_key,
         file_stem_or_name,
-        name_key.lower().replace("-", "_").replace(" ", "_").replace(".ckpt", "").strip(),
-        file_stem_or_name.lower().replace("-", "_").replace(" ", "_").replace(".ckpt", "").strip(),
+        _norm(name_key),
+        _norm(file_stem_or_name),
     }
 
     matched_info = None
     target_filename = None
     for filename, info in OFFICIAL_CHECKPOINTS.items():
-        fn_norm = filename.lower().replace("-", "_").replace(" ", "_").replace(".ckpt", "").strip()
+        fn_norm = _norm(filename)
         names_to_compare = {filename, fn_norm}
         for alias in info.get("aliases", []):
             names_to_compare.add(alias)
-            names_to_compare.add(alias.lower().replace("-", "_").replace(" ", "_").replace(".ckpt", "").strip())
+            names_to_compare.add(_norm(alias))
 
         if candidates_to_match & names_to_compare:
             matched_info = info
@@ -246,7 +330,6 @@ def ensure_checkpoint(
     if not matched_info:
         if p.exists():
             return p.resolve()
-        valid_names = list(OFFICIAL_CHECKPOINTS.keys()) + [a for info in OFFICIAL_CHECKPOINTS.values() for a in info["aliases"]]
         raise FileNotFoundError(
             f"Checkpoint '{model_name_or_path}' was not found locally and is not a recognized official release name.\n"
             f"Available official models: {list(OFFICIAL_CHECKPOINTS.keys())}"
@@ -298,22 +381,57 @@ def ensure_checkpoint(
     elif p.parent != Path("."):
         dest_dir = (repo_root / p.parent).resolve() if not p.is_absolute() else p.parent
     else:
-        local_checkpoints = repo_root / "checkpoints"
+        local_models = repo_root / "models"
         try:
-            local_checkpoints.mkdir(parents=True, exist_ok=True)
-            test_file = local_checkpoints / ".write_test"
+            local_models.mkdir(parents=True, exist_ok=True)
+            test_file = local_models / ".write_test"
             test_file.touch()
             test_file.unlink()
-            dest_dir = local_checkpoints
+            dest_dir = local_models
         except Exception:
             dest_dir = Path.home() / ".cache" / "dflow_novo" / "checkpoints"
 
     dest_path = dest_dir / target_filename
-    return download_file_with_progress(
-        url=matched_info["url"],
-        dest_path=dest_path,
-        expected_size=matched_info.get("size"),
-    )
+    primary_url = str(matched_info.get("url", "")).strip()
+    primary_err: Exception | None = None
+    if primary_url:
+        try:
+            return download_file_with_progress(
+                url=primary_url,
+                dest_path=dest_path,
+                expected_size=matched_info.get("size"),
+            )
+        except Exception as exc:
+            primary_err = exc
+            print(f"Warning: GitHub release download failed ({exc}); trying Hugging Face Hub fallback...")
+
+    hf_filename = matched_info.get("hf_filename")
+    if hf_filename:
+        try:
+            from huggingface_hub import hf_hub_download
+
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            dl_str = hf_hub_download(
+                repo_id=HF_MODEL_REPO,
+                filename=str(hf_filename),
+                local_dir=str(dest_dir),
+            )
+            dl_path = Path(dl_str).resolve()
+            if dl_path != dest_path and dl_path.is_file():
+                dl_path.replace(dest_path)
+                return dest_path
+            return dl_path
+        except Exception as hf_exc:
+            if primary_err is not None:
+                raise RuntimeError(
+                    f"Failed to download '{target_filename}' from GitHub release ({primary_err}) "
+                    f"and Hugging Face Hub '{HF_MODEL_REPO}' ({hf_exc})."
+                ) from hf_exc
+            raise
+
+    if primary_err is not None:
+        raise primary_err
+    raise RuntimeError(f"No download URL configured for official checkpoint '{target_filename}'.")
 
 
 def load_checkpoint(

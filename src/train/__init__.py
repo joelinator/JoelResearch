@@ -17,11 +17,11 @@ from .io import (
     build_checkpoint_payload,
     copy_history,
     empty_history,
+    ensure_checkpoint,
     load_checkpoint,
     load_models_from_checkpoint,
 )
 from .train import training_loop
-from .callbacks import EMACallback
 
 __all__ = [
     "EMACallback",
@@ -32,6 +32,7 @@ __all__ = [
     "build_models",
     "copy_history",
     "empty_history",
+    "ensure_checkpoint",
     "gamma_schedule",
     "lambda_schedule",
     "length_loss",
@@ -44,3 +45,11 @@ __all__ = [
     "training_loop",
     "length_noiser",
 ]
+
+
+def __getattr__(name: str):
+    if name == "EMACallback":
+        from .callbacks import EMACallback
+
+        return EMACallback
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

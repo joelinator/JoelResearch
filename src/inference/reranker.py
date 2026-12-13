@@ -941,7 +941,11 @@ class CandidateReranker(nn.Module):
 
     @classmethod
     def load(cls, path: str | Path, device: str | torch.device = "cpu") -> "CandidateReranker":
-        data = torch.load(path, map_location="cpu", weights_only=True)
+        resolved_path = Path(path)
+        if not resolved_path.is_file():
+            from train.io import ensure_checkpoint
+            resolved_path = ensure_checkpoint(path)
+        data = torch.load(resolved_path, map_location="cpu", weights_only=True)
         mode = data["mode"]
         if mode == "contrastive_hybrid":
             model = cls(

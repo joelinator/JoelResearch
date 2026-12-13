@@ -6,6 +6,7 @@
 [![SDK Repo](https://img.shields.io/badge/GitHub-novoflow%20SDK-181717?logo=github)](https://github.com/joelinator/novoflow)
 [![Paper (PDF)](https://img.shields.io/badge/Preprint-PDF-b31b1b.svg)](paper.pdf)
 [![Reproducibility Notebook](https://img.shields.io/badge/Jupyter-Reproducibility%20Notebook-F37626?logo=jupyter&logoColor=white)](notebooks/reproducibility.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/joelinator/JoelResearch/blob/main/notebooks/reproducibility.ipynb)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.2+](https://img.shields.io/badge/PyTorch-2.2%2B-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![Tests](https://img.shields.io/badge/pytest-97%20passed-success)](tests/)
@@ -84,14 +85,14 @@ pip install -e .
 pytest -v
 ```
 
-Pretrained backbone weights (`dfm_massive_kb_v3_final_ema.ckpt`, `228 MB`) are hosted at [`huggingface.co/joelinator/dflow-novo-model`](https://huggingface.co/joelinator/dflow-novo-model) and auto-resolved when placed under `models/` (the `5.1 MB` pure-tensor reranker `models/listnet_reranker.pt` is included directly in the repository; all checkpoints load with `torch.load(..., weights_only=True)`).
+Pretrained backbone (`dfm_massive_kb_v3_final_ema.ckpt`, `238 MB`) and contrastive reranker (`listnet_reranker.pt`, `5.3 MB`) weights are published on [**GitHub Release `v0.4.0`**](https://github.com/joelinator/JoelResearch/releases/tag/v0.4.0) and mirrored on [`huggingface.co/joelinator/dflow-novo-model`](https://huggingface.co/joelinator/dflow-novo-model). All scripts (`scripts/infer.py`, `scripts/eval_beam_rerank.py`) and [`notebooks/reproducibility.ipynb`](notebooks/reproducibility.ipynb) **automatically download missing checkpoints and benchmark splits** on first run, and all checkpoints deserialize safely with `torch.load(..., weights_only=True)`.
 
 ---
 
 ## Quickstart & Reproducibility
 
-### 1. Interactive Reproducibility Notebook (All 13 Published Tables & Figures)
-Open and run [`notebooks/reproducibility.ipynb`](notebooks/reproducibility.ipynb) to inspect the model parameter audit, mathematical/physical unit checks, live GPU inference & determinism tests, and complete reproduction of Tables 1–13 and Figures 2–3.
+### 1. Interactive Reproducibility Notebook (Local & Google Colab — All 13 Tables & Figures)
+Open [`notebooks/reproducibility.ipynb`](notebooks/reproducibility.ipynb) locally or click [**Open in Colab**](https://colab.research.google.com/github/joelinator/JoelResearch/blob/main/notebooks/reproducibility.ipynb) to run the self-bootstrapping parameter audit, mathematical/physical unit checks, automatic checkpoint & Nine-Species dataset download, live inference & determinism tests, and complete reproduction of Tables 1–13 and Figures 2–3.
 
 ### 2. Standalone MS/MS Inference (`MGF` / `mzML` / `mzXML`)
 ```bash

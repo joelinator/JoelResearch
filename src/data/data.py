@@ -71,13 +71,52 @@ def get_dataset(
     token: str | None = None,
 ):
     """
-    Load the ProteomeTools or custom MGF dataset from HuggingFace / local.
+    Load the ProteomeTools, Nine-Species, or custom MGF dataset from HuggingFace / local.
 
-    The raw dataset exposes `precursor_mz` and `charge`; we derive `precursor_mass`
-    so the rest of the pipeline can keep using mass-based conditioning.
+    When loading the Nine-Species `test` or `validation` split on a fresh machine or
+    Google Colab instance without an existing local HuggingFace dataset cache, only the
+    single requested split Parquet file (~334 MB for `test`, ~85 MB for `validation`) is
+    downloaded instead of pulling all 3.4 GB of training shards.
     """
+    from pathlib import Path
+
     token = token or os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")
-    ds = load_dataset(repo_id, split=split, cache_dir=cache_dir, token=token)
+    offline = os.environ.get("HF_DATASETS_OFFLINE", "0") == "1"
+    base_split = split.split("[", 1)[0].strip()
+
+    has_local_repo_cache = False
+    if cache_dir:
+        sanitized_repo = repo_id.replace("/", "___")
+        has_local_repo_cache = (Path(cache_dir) / sanitized_repo).is_dir()
+
+    ds = None
+    if (
+        repo_id == "InstaDeepAI/ms_ninespecies_benchmark"
+        and base_split in ("test", "validation")
+        and not has_local_repo_cache
+        and not offline
+    ):
+        try:
+            from huggingface_hub import hf_hub_download
+
+            pq_path = hf_hub_download(
+                repo_id=repo_id,
+                filename=f"data/{base_split}-00000-of-00001.parquet",
+                repo_type="dataset",
+                cache_dir=cache_dir,
+                token=token,
+            )
+            ds = load_dataset(
+                "parquet",
+                data_files={base_split: pq_path},
+                split=split,
+                cache_dir=cache_dir,
+            )
+        except Exception:
+            ds = None
+
+    if ds is None:
+        ds = load_dataset(repo_id, split=split, cache_dir=cache_dir, token=token)
 
     charge_col = "precursor_charge" if "precursor_charge" in ds.column_names else "charge"
     if "precursor_mass" not in ds.column_names and "precursor_mz" in ds.column_names:
@@ -480,7 +519,7 @@ def build_dataloader(
     shuffle: bool = True,
     num_workers: int = 0,
     pin_memory: bool = False,
-    top_k: int = 200,
+    top_k: int = 400,
     peak_dropout_prob: float = 0.0,
     is_train: bool = True,
     max_peptide_length: int | None = None,

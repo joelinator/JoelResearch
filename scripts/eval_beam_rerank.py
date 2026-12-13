@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 import time
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -38,6 +39,7 @@ from inference.reranker import (
 )
 from train.factory import build_models
 from train.io import (
+    ensure_checkpoint,
     infer_model_config_from_checkpoint,
     load_checkpoint,
     load_models_from_checkpoint,
@@ -310,6 +312,14 @@ def main():
     if not ckpt_path.is_absolute():
         ckpt_path = PROJECT_ROOT / ckpt_path
 
+    reranker_path: Path | None = None
+    if args.trained_reranker and str(args.trained_reranker).strip().lower() != "none" and not args.fit_reranker:
+        reranker_path = Path(args.trained_reranker)
+        if not reranker_path.is_absolute():
+            reranker_path = PROJECT_ROOT / reranker_path
+        if not reranker_path.is_file():
+            reranker_path = ensure_checkpoint(args.trained_reranker, repo_root=PROJECT_ROOT)
+
     if args.load_records and Path(args.load_records).is_file():
         print(f"\n[1-3/4] Loading pre-computed candidate records from {args.load_records}...")
         candidate_records = torch.load(args.load_records, map_location="cpu", weights_only=False)
@@ -337,8 +347,8 @@ def main():
         n_total = len(candidate_records)
         overall_oracle_il = sum(r["oracle_il"] for r in candidate_records) / n_total * 100.0
     else:
-        if not ckpt_path.exists():
-            raise FileNotFoundError(f"Checkpoint not found at: {ckpt_path}")
+        if not ckpt_path.is_file():
+            ckpt_path = ensure_checkpoint(args.checkpoint, repo_root=PROJECT_ROOT)
 
         print(f"\n[1/4] Loading checkpoint from {ckpt_path}...")
         ckpt = load_checkpoint(str(ckpt_path), map_location=device)
@@ -362,7 +372,11 @@ def main():
             species_name = args.species.lower().strip().replace(" ", "_").replace("-", "_")
             ipc_filename = species_name if species_name.endswith(".ipc") else f"{species_name}.ipc"
             species_name = ipc_filename[:-4]
-            ipc_local_dir = Path("/dev/shm/temp_species_cache")
+            ipc_local_dir = (
+                Path("/dev/shm/temp_species_cache")
+                if Path("/dev/shm").is_dir()
+                else Path(tempfile.gettempdir()) / "dflow_novo_species_cache"
+            )
             ipc_local_dir.mkdir(parents=True, exist_ok=True)
             local_ipc = ipc_local_dir / ipc_filename
             if not local_ipc.exists():
@@ -423,8 +437,8 @@ def main():
             want_contrastive = bool(args.compute_contrastive_features)
         elif args.dump_records:
             want_contrastive = True
-        elif args.trained_reranker and Path(args.trained_reranker).is_file():
-            rr_peek = CandidateReranker.load(args.trained_reranker, device="cpu")
+        elif reranker_path is not None and reranker_path.is_file():
+            rr_peek = CandidateReranker.load(reranker_path, device="cpu")
             want_contrastive = bool(rr_peek.expects_contrastive_features)
         else:
             want_contrastive = False
@@ -631,9 +645,6 @@ def main():
     feat_extract_seconds = time.perf_counter() - rerank_t0
 
     trained_rerankers: dict[str, CandidateReranker] = {}
-    reranker_path = Path(args.trained_reranker) if args.trained_reranker else None
-    if reranker_path and not reranker_path.is_absolute():
-        reranker_path = PROJECT_ROOT / reranker_path
 
     if args.fit_reranker:
         split_idx = int(n_total * 0.8)

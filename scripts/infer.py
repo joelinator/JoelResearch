@@ -163,6 +163,12 @@ def parse_args():
         help="Enable hybrid 16-candidate decoding (default: True).",
     )
     parser.add_argument(
+        "--greedy",
+        action="store_true",
+        default=False,
+        help="Convenience flag for single-trajectory deterministic greedy decoding (C=1, T=0.0, eta=0.0).",
+    )
+    parser.add_argument(
         "--reranker",
         default=os.environ.get("RERANKER", "models/listnet_reranker.pt"),
         help="Optional path to validation-trained ListNet reranker (.pt).",
@@ -234,6 +240,13 @@ def parse_args():
 
 def main():
     args = parse_args()
+    if args.greedy:
+        args.hybrid_beam = False
+        args.top_k_lengths = 1
+        args.num_samples_per_length = 1
+        args.temperature = 0.0
+        args.eta = 0.0
+        args.reranker = "none"
     device = torch.device(args.device)
 
     checkpoint = None
@@ -273,7 +286,14 @@ def main():
         ds = get_dataset(split=args.split, cache_dir=args.cache_dir)
         if vocabulary is None:
             vocabulary = build_vocabulary(ds)
-        loader = build_dataloader(ds, vocabulary, batch_size=args.batch_size, shuffle=False, top_k=effective_top_k)
+        loader = build_dataloader(
+            ds,
+            vocabulary,
+            batch_size=args.batch_size,
+            shuffle=False,
+            top_k=effective_top_k,
+            is_train=False,
+        )
         loader.dataset.top_k = effective_top_k
 
     model_cfg = infer_model_config_from_checkpoint(checkpoint) if checkpoint is not None else None
@@ -301,13 +321,14 @@ def main():
     )
 
     reranker_model = None
-    if args.reranker and str(args.reranker).lower() != "none":
+    if args.reranker and str(args.reranker).strip().lower() != "none":
         rp = Path(args.reranker)
         if not rp.is_absolute():
             rp = REPO_ROOT / rp
-        if rp.is_file():
-            from inference.reranker import CandidateReranker
-            reranker_model = CandidateReranker.load(rp, device=device)
+        if not rp.is_file():
+            rp = ensure_checkpoint(args.reranker, repo_root=REPO_ROOT)
+        from inference.reranker import CandidateReranker
+        reranker_model = CandidateReranker.load(rp, device=device)
 
     max_batches = args.max_batches if args.max_batches is not None else (None if args.input else 1)
     if args.output:
