@@ -50,6 +50,7 @@ def evaluate_generative(
     enzyme: str | None = "trypsin",
     use_composite_ladders: bool = True,
     use_sequential_knapsack: bool = True,
+    use_post_mass_snap: bool = True,
     use_peak_evidence: bool = True,
     knapsack_guidance_penalty: float | None = None,
     implicit_length: bool = False,
@@ -60,6 +61,8 @@ def evaluate_generative(
     length_weight: float = 0.10,
     terminal_weight: float = 8.0,
     hybrid_beam: bool = True,
+    enforce_ptm_grammar: bool = True,
+    reranker: object | None = None,
 ) -> DenovoMetrics | tuple[DenovoMetrics, dict]:
     """Decode peptides with the full DFM inference loop and score against labels."""
     predictions: list[str] = []
@@ -67,6 +70,7 @@ def evaluate_generative(
     predicted_lengths: list[int] = []
     target_lengths: list[int] = []
     scores: list[float] = []
+    precursor_masses_list: list[float] = []
 
     amp_dtype = (
         torch.bfloat16
@@ -75,7 +79,9 @@ def evaluate_generative(
     )
 
     import time
-    start_time = time.time()
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    start_time = time.perf_counter()
     # NOTE: throughput timer measures end-to-end wall-clock time including peak encoding,
     # KnapsackDP lookups, reverse flow ODE integration, and string decoding.
     # TODO: bucket spectra by precursor mass before batching to minimize padding overhead.
@@ -136,6 +142,7 @@ def evaluate_generative(
                 enzyme=enzyme,
                 use_composite_ladders=use_composite_ladders,
                 use_sequential_knapsack=use_sequential_knapsack,
+                use_post_mass_snap=use_post_mass_snap,
                 use_peak_evidence=use_peak_evidence,
                 knapsack_guidance_penalty=knapsack_guidance_penalty,
                 implicit_length=implicit_length,
@@ -146,6 +153,8 @@ def evaluate_generative(
                 length_weight=length_weight,
                 terminal_weight=terminal_weight,
                 hybrid_beam=hybrid_beam,
+                enforce_ptm_grammar=enforce_ptm_grammar,
+                reranker=reranker,
             )
 
         predictions.extend(pred_sequences)
@@ -153,6 +162,7 @@ def evaluate_generative(
         predicted_lengths.extend(int(value) for value in pred_lengths.tolist())
         target_lengths.extend(int(value) for value in length.tolist())
         scores.extend(float(s) for s in pred_scores.tolist())
+        precursor_masses_list.extend(float(m) for m in precursor_mass.tolist())
 
         if max_samples is not None and len(predictions) >= max_samples:
             predictions = predictions[:max_samples]
@@ -160,6 +170,7 @@ def evaluate_generative(
             predicted_lengths = predicted_lengths[:max_samples]
             target_lengths = target_lengths[:max_samples]
             scores = scores[:max_samples]
+            precursor_masses_list = precursor_masses_list[:max_samples]
             print(f"[Done] Reached requested max_samples ({max_samples:,} spectra).", flush=True)
             break
 
@@ -170,6 +181,11 @@ def evaluate_generative(
 
         del token_ids
 
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    elapsed_time = time.perf_counter() - start_time
+    throughput = len(predictions) / max(1e-6, elapsed_time)
+
     metrics = compute_denovo_metrics(
         predictions,
         targets,
@@ -179,6 +195,8 @@ def evaluate_generative(
         score_threshold=score_threshold,
         aa_mass_tolerance=aa_mass_tolerance,
         prefix_mass_tolerance=prefix_mass_tolerance,
+        precursor_masses=precursor_masses_list,
+        precursor_tol_da=knapsack_tol_da,
     )
 
     if return_details:
@@ -200,14 +218,13 @@ def evaluate_generative(
             targets=targets,
             lengths=target_lengths,
         )
-        elapsed_time = time.time() - start_time
-        throughput = len(predictions) / max(1e-4, elapsed_time)
         details = {
             "predictions": predictions,
             "targets": targets,
             "predicted_lengths": predicted_lengths,
             "target_lengths": target_lengths,
             "scores": scores,
+            "precursor_masses": precursor_masses_list,
             "exact_matches": exact_matches,
             "exact_matches_il": exact_matches_il,
             "mass_matches": mass_matches,

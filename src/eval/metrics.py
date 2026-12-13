@@ -14,12 +14,50 @@ from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
 
-from data.constants import AA_MASSES_DICT
-from data.data import parse_peptide
+from data.constants import AA_MASSES_DICT, M_H2O
+from data.data import canonicalize_peptide, parse_peptide
+
+M_ISO_C13 = 1.003354835
+# In DFlowNovo, carbamidomethylated Cysteine is canonicalized to "C(cam)" (160.0306482 Da),
+# whereas external models (e.g., InstaNovo / InstaNovo+) distinguish unmodified "C" (103.0091845 Da) from "C(cam)".
+EVAL_RESIDUE_MASSES = {**AA_MASSES_DICT, "C": 103.0091845}
 
 
 def _residue_mass(amino_acid: str) -> float:
-    return AA_MASSES_DICT.get(amino_acid, 0.0)
+    return EVAL_RESIDUE_MASSES.get(amino_acid, 0.0)
+
+
+def peptide_neutral_mass(sequence: str | list[str]) -> float:
+    """Calculate theoretical neutral precursor mass (sum of residues + H2O) in Da."""
+    tokens = parse_peptide(sequence) if isinstance(sequence, str) else list(sequence)
+    if not tokens:
+        return 0.0
+    return float(sum(_residue_mass(aa) for aa in tokens) + M_H2O)
+
+
+def precursor_mass_matches(
+    predicted: str | list[str],
+    precursor_mass: float,
+    tol_da: float = 0.10,
+    tol_ppm: float | None = None,
+    max_isotope: int = 0,
+) -> bool:
+    """
+    Check whether a predicted peptide's theoretical neutral mass satisfies precursor mass conservation.
+
+    Supports both fixed Dalton tolerance (e.g. +/- 0.10 Da) and relative PPM tolerance (e.g. 20 ppm),
+    with optional 13C monoisotopic peak-picking offsets k in [-max_isotope, +max_isotope].
+    """
+    tokens = parse_peptide(predicted) if isinstance(predicted, str) else list(predicted)
+    if not tokens:
+        return False
+    calc_mass = float(sum(_residue_mass(aa) for aa in tokens) + M_H2O)
+    isotopes = range(-max_isotope, max_isotope + 1)
+    min_err_da = min(abs(calc_mass - (precursor_mass - iso * M_ISO_C13)) for iso in isotopes)
+    if tol_ppm is not None:
+        ppm_err = (min_err_da / max(precursor_mass, 1.0)) * 1e6
+        return ppm_err <= tol_ppm
+    return min_err_da <= tol_da
 
 
 def _prefix_mass(sequence: str | list[str], end: int) -> float:
@@ -46,35 +84,92 @@ def count_matching_amino_acids(
     target: str | list[str],
     aa_mass_tolerance: float = 0.1,
     prefix_mass_tolerance: float = 0.5,
+    mode: str = "prefix_suffix",
 ) -> int:
-    """Maximum number of mass-consistent amino-acid matches via DP alignment."""
+    """
+    Count mass-consistent amino-acid matches following standard proteomics conventions
+    (Casanovo / InstaNovo / spectrum_utils bidirectional prefix-and-suffix alignment).
+
+    Aligns both N-terminal (b-ion prefix) and C-terminal (y-ion suffix) cumulative mass ladders
+    within `prefix_mass_tolerance` (0.5 Da) and individual residue mass within `aa_mass_tolerance`,
+    strictly preventing double-counting across prefix and suffix sweeps.
+    """
     pred_tokens = parse_peptide(predicted) if isinstance(predicted, str) else list(predicted)
     true_tokens = parse_peptide(target) if isinstance(target, str) else list(target)
     n, m = len(pred_tokens), len(true_tokens)
     if n == 0 or m == 0:
         return 0
 
-    # Fast path: identical token lists — every position matches.
     if pred_tokens == true_tokens:
         return n
 
-    # Pre-compute cumulative prefix masses as numpy arrays (avoids O(N²) Python calls).
     pred_masses = np.array([_residue_mass(aa) for aa in pred_tokens], dtype=np.float64)
     true_masses = np.array([_residue_mass(aa) for aa in true_tokens], dtype=np.float64)
-    pred_prefixes = np.cumsum(pred_masses)
-    true_prefixes = np.cumsum(true_masses)
 
-    dp = np.zeros((n + 1, m + 1), dtype=np.int32)
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            best = max(dp[i - 1, j], dp[i, j - 1])
-            if (
-                abs(pred_masses[i - 1] - true_masses[j - 1]) < aa_mass_tolerance
-                and abs(pred_prefixes[i - 1] - true_prefixes[j - 1]) < prefix_mass_tolerance
-            ):
-                best = max(best, dp[i - 1, j - 1] + 1)
-            dp[i, j] = best
-    return int(dp[n, m])
+    if mode == "prefix":
+        pred_prefixes = np.cumsum(pred_masses)
+        true_prefixes = np.cumsum(true_masses)
+        dp = np.zeros((n + 1, m + 1), dtype=np.int32)
+        for i in range(1, n + 1):
+            for j in range(1, m + 1):
+                best = max(dp[i - 1, j], dp[i, j - 1])
+                if (
+                    abs(pred_masses[i - 1] - true_masses[j - 1]) < aa_mass_tolerance
+                    and abs(pred_prefixes[i - 1] - true_prefixes[j - 1]) < prefix_mass_tolerance
+                ):
+                    best = max(best, dp[i - 1, j - 1] + 1)
+                dp[i, j] = best
+        return int(dp[n, m])
+
+    # Bidirectional prefix + suffix two-pointer sweep (O(n + m))
+    i1, i2 = 0, 0
+    cum1, cum2 = 0.0, 0.0
+    stop_i1, stop_i2 = -1, -1
+    matches = 0
+
+    while i1 < n and i2 < m:
+        m1 = pred_masses[i1]
+        m2 = true_masses[i2]
+        if abs((cum1 + m1) - (cum2 + m2)) < prefix_mass_tolerance:
+            if abs(m1 - m2) < aa_mass_tolerance:
+                matches += 1
+                stop_i1 = i1
+                stop_i2 = i2
+            cum1 += m1
+            cum2 += m2
+            i1 += 1
+            i2 += 1
+        elif (cum2 + m2) > (cum1 + m1):
+            cum1 += m1
+            i1 += 1
+        else:
+            cum2 += m2
+            i2 += 1
+
+    if n == m and matches == n:
+        return n
+
+    # C-terminal suffix sweep on strictly unmatched remainder (i1 > stop_i1 and i2 > stop_i2)
+    i1, i2 = n - 1, m - 1
+    cum1, cum2 = 0.0, 0.0
+    while i1 > stop_i1 and i2 > stop_i2:
+        m1 = pred_masses[i1]
+        m2 = true_masses[i2]
+        if abs((cum1 + m1) - (cum2 + m2)) < prefix_mass_tolerance:
+            if abs(m1 - m2) < aa_mass_tolerance:
+                matches += 1
+            cum1 += m1
+            cum2 += m2
+            i1 -= 1
+            i2 -= 1
+        elif (cum2 + m2) > (cum1 + m1):
+            cum1 += m1
+            i1 -= 1
+        else:
+            cum2 += m2
+            i2 -= 1
+
+    return int(matches)
 
 
 def peptide_matches_mass_based(
@@ -380,6 +475,12 @@ class DenovoMetrics:
     coverage_at_95: float = 0.0
     average_precision: float = 0.0
 
+    # Precursor Mass Conservation & Unique Peptide Recall
+    precursor_mass_accuracy: float = 0.0
+    precursor_isotope_accuracy: float = 0.0
+    precursor_ppm20_accuracy: float = 0.0
+    unique_peptide_recall_il: float = 0.0
+
     # Backward compatibility properties
     @property
     def peptide_precision(self) -> float:
@@ -411,24 +512,34 @@ class DenovoMetrics:
             "peptide_precision_exact": self.peptide_precision_exact,
             "peptide_recall_exact": self.peptide_recall_exact,
             "peptide_f1_exact": self.peptide_f1_exact,
-            "auc_exact": self.auc_exact,
-            "pauc80_exact": self.pauc80_exact,
-            "pauc50_exact": self.pauc50_exact,
-            # Mass-based metrics
+            "peptide_precision_exact_il": self.peptide_precision_exact_il,
+            "peptide_recall_exact_il": self.peptide_recall_exact_il,
+            "peptide_f1_exact_il": self.peptide_f1_exact_il,
+            # Mass-based isobaric sequence metrics
             "mass_peptide_accuracy": self.mass_peptide_accuracy,
             "peptide_precision_mass": self.peptide_precision_mass,
             "peptide_recall_mass": self.peptide_recall_mass,
             "peptide_f1_mass": self.peptide_f1_mass,
+            # Precursor mass conservation & unique recall
+            "precursor_mass_accuracy": self.precursor_mass_accuracy,
+            "precursor_isotope_accuracy": self.precursor_isotope_accuracy,
+            "precursor_ppm20_accuracy": self.precursor_ppm20_accuracy,
+            "unique_peptide_recall_il": self.unique_peptide_recall_il,
             # Precision-Coverage (AUPCC)
             "auc_exact": self.auc_exact,
             "pauc80_exact": self.pauc80_exact,
             "pauc50_exact": self.pauc50_exact,
+            "auc_exact_il": self.auc_exact_il,
+            "pauc80_exact_il": self.pauc80_exact_il,
+            "pauc50_exact_il": self.pauc50_exact_il,
             "auc_mass": self.auc_mass,
             "pauc80_mass": self.pauc80_mass,
             "pauc50_mass": self.pauc50_mass,
             # Precision-Recall (PR-AUC)
             "pr_auc_exact": self.pr_auc_exact,
             "p_pr_auc80_exact": self.p_pr_auc80_exact,
+            "pr_auc_exact_il": self.pr_auc_exact_il,
+            "p_pr_auc80_exact_il": self.p_pr_auc80_exact_il,
             "pr_auc_mass": self.pr_auc_mass,
             "p_pr_auc80_mass": self.p_pr_auc80_mass,
             # Legacy / compatibility keys
@@ -442,6 +553,51 @@ class DenovoMetrics:
         }
 
 
+def compute_unique_peptide_recall_il(predictions: list[str], targets: list[str]) -> tuple[int, int, float]:
+    """
+    Compute canonicalized I/L unique peptide recall guaranteed to reside in [0.0, 1.0].
+
+    Returns:
+        (num_unique_recovered_il, num_unique_targets_il, unique_recall_il)
+    """
+    unique_targets_il: set[str] = set()
+    recovered_targets_il: set[str] = set()
+    for pred, tgt in zip(predictions, targets):
+        tgt_il = canonicalize_peptide(tgt).replace("I", "L")
+        pred_il = canonicalize_peptide(pred).replace("I", "L")
+        if tgt_il:
+            unique_targets_il.add(tgt_il)
+            if pred_il == tgt_il:
+                recovered_targets_il.add(tgt_il)
+    n_tgt = len(unique_targets_il)
+    n_rec = len(recovered_targets_il)
+    return n_rec, n_tgt, _safe_div(n_rec, n_tgt)
+
+
+def bootstrap_confidence_interval(
+    values: np.ndarray | list[float] | list[bool],
+    n_boot: int = 1000,
+    ci: float = 0.95,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Non-parametric bootstrap mean, SE, and percentile confidence interval."""
+    arr = np.asarray(values, dtype=np.float64)
+    n = len(arr)
+    if n == 0:
+        return {"mean": 0.0, "se": 0.0, "ci_low": 0.0, "ci_high": 0.0}
+    rng = np.random.default_rng(seed)
+    boot_means = np.empty(n_boot, dtype=np.float64)
+    for b in range(n_boot):
+        idx = rng.integers(0, n, size=n)
+        boot_means[b] = float(np.mean(arr[idx]))
+    alpha = (1.0 - ci) / 2.0
+    return {
+        "mean": float(np.mean(arr)),
+        "se": float(np.std(boot_means, ddof=1)),
+        "ci_low": float(np.quantile(boot_means, alpha)),
+        "ci_high": float(np.quantile(boot_means, 1.0 - alpha)),
+    }
+
 
 def compute_denovo_metrics(
     predictions: list[str],
@@ -452,6 +608,9 @@ def compute_denovo_metrics(
     score_threshold: float | None = None,
     aa_mass_tolerance: float = 0.1,
     prefix_mass_tolerance: float = 0.5,
+    precursor_masses: list[float] | np.ndarray | None = None,
+    precursor_tol_da: float = 0.10,
+    aa_match_mode: str = "prefix_suffix",
 ) -> DenovoMetrics:
     """
     Corpus-level metrics following InstaNovo & Proteomics benchmarks.
@@ -507,6 +666,7 @@ def compute_denovo_metrics(
             tgt_toks,
             aa_mass_tolerance,
             prefix_mass_tolerance,
+            mode=aa_match_mode,
         )
         aa_pred_total += len(pred_toks)
         aa_gold_total += len(tgt_toks)
@@ -656,6 +816,27 @@ def compute_denovo_metrics(
         pep_rec_mass = mass_acc
         pep_f1_mass = mass_acc
 
+    _, _, unique_rec_il = compute_unique_peptide_recall_il(predictions, targets)
+
+    prec_mass_acc = 0.0
+    prec_iso_acc = 0.0
+    prec_ppm20_acc = 0.0
+    if precursor_masses is not None and len(precursor_masses) == num_samples:
+        pm_arr = np.asarray(precursor_masses, dtype=np.float64)
+        strict_ok = 0
+        iso_ok = 0
+        ppm20_ok = 0
+        for p_seq, p_m in zip(predictions, pm_arr):
+            if precursor_mass_matches(p_seq, float(p_m), tol_da=precursor_tol_da, max_isotope=0):
+                strict_ok += 1
+            if precursor_mass_matches(p_seq, float(p_m), tol_da=precursor_tol_da, max_isotope=1):
+                iso_ok += 1
+            if precursor_mass_matches(p_seq, float(p_m), tol_ppm=20.0, max_isotope=1):
+                ppm20_ok += 1
+        prec_mass_acc = strict_ok / num_samples
+        prec_iso_acc = iso_ok / num_samples
+        prec_ppm20_acc = ppm20_ok / num_samples
+
     return DenovoMetrics(
         num_samples=num_samples,
         aa_precision=aa_precision,
@@ -697,6 +878,10 @@ def compute_denovo_metrics(
         coverage_at_90=cov_90,
         coverage_at_95=cov_95,
         average_precision=avg_prec,
+        precursor_mass_accuracy=prec_mass_acc,
+        precursor_isotope_accuracy=prec_iso_acc,
+        precursor_ppm20_accuracy=prec_ppm20_acc,
+        unique_peptide_recall_il=unique_rec_il,
     )
 
 
