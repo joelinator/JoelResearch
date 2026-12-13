@@ -37,13 +37,28 @@ def cosine_scheduler(time: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """
     Smooth cosine ramp: κ(t) = sin²(θ(t)),  θ(t) = (t + s) / (1 + s) · π/2.
 
-  The small offset s > 0 keeps κ(0) ≈ 0 and κ'(0) > 0 numerically stable.
+    The small offset s > 0 keeps κ(0) ≈ 0 and κ'(0) > 0 numerically stable.
     """
     s = 0.008
     theta = (time + s) / (1 + s) * (torch.pi / 2)
     kt = torch.sin(theta).pow(2)
     kt_derivative = (torch.sin(2 * theta) * (torch.pi / 2) / (1 + s)).clamp(min=0.0)
     return kt, kt_derivative
+
+
+def inverse_cosine_scheduler(kt: torch.Tensor) -> torch.Tensor:
+    """
+    Exact analytical inverse of `cosine_scheduler`: given κ ∈ [κ(0), 1], returns t ∈ [0, 1].
+    Used by exact Beta-time coupled Rao-Blackwellized CTMC ELBO sampling so time-conditioned
+    AdaLN-Zero layers receive the exact posterior continuous time t = κ⁻¹(1 - u).
+    """
+    s = 0.008
+    theta_0 = (s / (1.0 + s)) * (torch.pi / 2.0)
+    kt_min = float(torch.sin(torch.tensor(theta_0)).pow(2).item())
+    kt_clamped = kt.float().clamp(min=kt_min, max=1.0 - 1e-7)
+    theta = torch.asin(torch.sqrt(kt_clamped))
+    t = theta * (2.0 / torch.pi) * (1.0 + s) - s
+    return t.clamp(min=SCHEDULER_EPS, max=1.0 - SCHEDULER_EPS).to(dtype=kt.dtype)
 
 
 def power1_5_scheduler(time: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:

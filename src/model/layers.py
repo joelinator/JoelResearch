@@ -14,8 +14,9 @@ class SinusoidalEmbedding(nn.Module):
         self.register_buffer("freqs", freqs)
 
     def forward(self, x):
-        embeddings = self.freqs.reshape((1,) * len(x.shape) + self.freqs.shape)
-        embeddings = x.unsqueeze(-1) * embeddings
+        x_f = x.float()
+        freqs = self.freqs.float().reshape((1,) * len(x_f.shape) + self.freqs.shape)
+        embeddings = x_f.unsqueeze(-1) * freqs
         return torch.cat((embeddings.cos(), embeddings.sin()), dim=-1)
 
 
@@ -29,8 +30,9 @@ class MzArrayEncoder(nn.Module):
         self.register_buffer("freqs", freqs)
 
     def forward(self, m):
-        embeddings = self.freqs.reshape((1,) * len(m.shape) + self.freqs.shape)
-        embeddings = m.unsqueeze(-1) * embeddings
+        m_f = m.float()
+        freqs = self.freqs.float().reshape((1,) * len(m_f.shape) + self.freqs.shape)
+        embeddings = m_f.unsqueeze(-1) * freqs
         return torch.cat((embeddings.cos(), -embeddings.sin()), dim=-1)
 
 

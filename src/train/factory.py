@@ -39,6 +39,9 @@ def build_models(
     max_length = int(_get("max_length", DEFAULTS.model.max_length))
     min_length = int(_get("min_length", DEFAULTS.model.min_length))
     implicit_length = bool(_get("implicit_length", False))
+    grad_ckpt = bool(_get("gradient_checkpointing", False))
+    enc_grad_ckpt = bool(_get("encoder_gradient_checkpointing", grad_ckpt))
+    dec_grad_ckpt = bool(_get("decoder_gradient_checkpointing", grad_ckpt))
 
     spectrum_encoder = SpectrumEncoder(
         model_dim=model_dim,
@@ -46,6 +49,7 @@ def build_models(
         nhead=encoder_heads,
         dim_feedforward=encoder_ff_dim,
         dropout=dropout,
+        gradient_checkpointing=enc_grad_ckpt,
     ).to(device)
     length_predictor = PeptideLengthClassifier(
         n_classes=max_length - min_length + 1,
@@ -67,6 +71,7 @@ def build_models(
         max_length=max_length,
         min_length=min_length,
         implicit_length=implicit_length,
+        gradient_checkpointing=dec_grad_ckpt,
     ).to(device)
     guidance = ClfGuidance(cond_dim=model_dim).to(device)
 

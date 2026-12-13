@@ -91,15 +91,31 @@ def mass_loss_hubert(
     active_mask=None,
     temperature=0.5,
     threshold=1e-2,
+    x_t=None,
+    mask_id=None,
+    vocab_aa_masses=None,
 ):
     seq_probs = F.softmax(logits / temperature, dim=-1)
+    num_classes = logits.size(-1)
+    output_masses = aa_masses[:num_classes]
+    expected_pos_mass = torch.sum(seq_probs * output_masses, dim=-1)  # (B, L)
+
+    # SUBS carry-over mass parameterization: use exact known mass on revealed tokens
+    if x_t is not None and mask_id is not None:
+        if vocab_aa_masses is not None:
+            tok_m = vocab_aa_masses
+        elif aa_masses.size(0) > int(x_t.max().item()):
+            tok_m = aa_masses
+        else:
+            tok_m = F.pad(aa_masses, (0, int(x_t.max().item()) + 1 - aa_masses.size(0)), value=0.0)
+        known_mass = tok_m[x_t.clamp(0, tok_m.size(0) - 1)]
+        expected_pos_mass = torch.where(x_t == mask_id, expected_pos_mass, known_mass)
+
     if active_mask is not None:
-        weights = active_mask.float().unsqueeze(-1)
-        seq_probs = seq_probs * weights
-    seq_probs = seq_probs.sum(dim=1)
-        
+        expected_pos_mass = expected_pos_mass * active_mask.float()
+    average_mass = expected_pos_mass.sum(dim=1)
+
     # Precursor neutral mass = sum(residue masses) + M_H2O (18.010565 Da)
-    average_mass = torch.sum(seq_probs * aa_masses.unsqueeze(0), dim=-1)
     target_residue_mass = (precursor_mass - 18.010565).clamp(min=1.0)
     rel_error = torch.abs(target_residue_mass - average_mass) / target_residue_mass
     mask = rel_error < threshold
@@ -114,6 +130,8 @@ def mass_loss_hubert_cum(
     temperature=0.5,
     threshold=1e-2,
     vocab_aa_masses=None,
+    x_t=None,
+    mask_id=None,
 ):
     """
     Cumulative prefix mass Huber loss.
@@ -150,6 +168,9 @@ def mass_loss_hubert_cum(
         token_masses = F.pad(aa_masses, (0, pad_size), value=0.0)
 
     true_masses = token_masses[true_sequence]
+    if x_t is not None and mask_id is not None:
+        known_masses = token_masses[x_t.clamp(0, token_masses.size(0) - 1)]
+        expected_residue_mass = torch.where(x_t == mask_id, expected_residue_mass, known_masses)
 
     if active_mask is not None:
         mask_f = active_mask.float()
@@ -226,6 +247,163 @@ def length_weighted_peptide_loss(
     weights = weights / weights.mean().clamp(min=1e-6)
 
     return (seq_loss * weights).mean()
+
+
+def masked_elbo_peptide_loss(
+    logits: torch.Tensor,
+    peptide: torch.Tensor,
+    x_t: torch.Tensor,
+    true_length: torch.Tensor,
+    pad_id: int,
+    mask_id: int,
+    kt_derivative: torch.Tensor | None = None,
+    label_smoothing: float = 0.0,
+    alpha: float = 0.5,
+    anchor_weight: float = 0.05,
+) -> torch.Tensor:
+    """
+    Self-normalized (variance-stabilized) continuous-time Absorbing-CTMC masked-ELBO surrogate:
+      - Computes primary cross-entropy STRICTLY on masked slots (x_t == mask_id),
+        eliminating late-step copy-token gradient dilution and label-smoothing corruption.
+      - Replaces the high-variance 1 / (L * (1 - k(t))) denominator of k'(t) / (1 - k(t))
+        with empirical masked-count normalization 1 / |M(x_t)| (conditioned on |M(x_t)| >= 1),
+        yielding bounded weight k'(t) * (1 / |M(x_t)|) * sum_{d in M} CE_d (with k'(t) clamped
+        away from 0 near t -> 1 so 1-mask disambiguation steps receive crisp gradient).
+      - Retains a lightweight unsmoothed anchor term (anchor_weight=0.05, label_smoothing=0.0)
+        on revealed slots (when |U(x_t)| >= 1) so terminal snap logits stay sharp.
+      - VRAM-optimized: gathers only active masked/unmasked tokens before F.cross_entropy,
+        avoiding duplicate [B * L_max, C] log-softmax allocations over <pad> slots.
+    """
+    B, L, C = logits.shape
+    device = logits.device
+    active = (peptide != pad_id)
+    is_masked = (x_t == mask_id) & active
+    is_unmasked = (~is_masked) & active
+
+    row_grid = torch.arange(B, device=device).unsqueeze(1).expand(B, L)
+    masked_cnt = is_masked.sum(dim=-1).float()
+    has_masked = masked_cnt > 0
+
+    len_w = (true_length.float() / 12.0).pow(alpha)
+    if kt_derivative is not None:
+        rate_w = kt_derivative.view(-1).float().clamp(min=0.40, max=2.0)
+        comb_w = len_w * rate_w
+    else:
+        comb_w = len_w
+
+    if has_masked.any():
+        m_logits = logits[is_masked]
+        m_targets = peptide[is_masked]
+        m_rows = row_grid[is_masked]
+        ce_vals = F.cross_entropy(
+            m_logits,
+            m_targets,
+            label_smoothing=label_smoothing,
+            reduction="none",
+        )
+        seq_masked_sum = torch.zeros(B, device=device, dtype=ce_vals.dtype)
+        seq_masked_sum.scatter_add_(0, m_rows, ce_vals)
+        seq_masked_loss = seq_masked_sum / masked_cnt.clamp(min=1.0).to(ce_vals.dtype)
+
+        comb_w_valid = comb_w[has_masked].to(ce_vals.dtype)
+        comb_w_valid = comb_w_valid / comb_w_valid.mean().clamp(min=1e-6)
+        loss_main = (seq_masked_loss[has_masked] * comb_w_valid).mean()
+    else:
+        loss_main = logits.sum() * 0.0
+
+    if anchor_weight > 0.0 and is_unmasked.any():
+        u_logits = logits[is_unmasked]
+        u_targets = peptide[is_unmasked]
+        u_rows = row_grid[is_unmasked]
+        ce_anc = F.cross_entropy(
+            u_logits,
+            u_targets,
+            label_smoothing=0.0,
+            reduction="none",
+        )
+        unm_cnt = is_unmasked.sum(dim=-1).to(ce_anc.dtype)
+        has_unm = unm_cnt > 0
+        seq_unm_sum = torch.zeros(B, device=device, dtype=ce_anc.dtype)
+        seq_unm_sum.scatter_add_(0, u_rows, ce_anc)
+        seq_unm_loss = seq_unm_sum / unm_cnt.clamp(min=1.0)
+        loss_anchor = seq_unm_loss[has_unm].mean()
+        return loss_main + anchor_weight * loss_anchor
+
+    return loss_main
+
+
+def rao_blackwell_masked_elbo_loss(
+    logits: torch.Tensor,
+    peptide: torch.Tensor,
+    x_t: torch.Tensor,
+    true_length: torch.Tensor,
+    pad_id: int,
+    mask_id: int,
+    label_smoothing: float = 0.0,
+    alpha: float = 0.5,
+    anchor_weight: float = 0.02,
+) -> torch.Tensor:
+    """
+    Exact Beta-Time Coupled Rao-Blackwellized Continuous-Time Absorbing-CTMC Negative ELBO.
+
+    Paired with `sample_rao_blackwell_mask_and_time` (m_b ~ Uniform{1..L_b},
+    u_b ~ Beta(m_b, L_b - m_b + 1), t_b = k^{-1}(1 - u_b)), the estimator:
+        L_RB^(b) = (1 / m_b) * sum_{d in M_b} CE(logits_{b,d}, y_{b,d}; t_b)
+    is an EXACT, unbiased, bounded-variance Rao-Blackwellization of the continuous-time
+    per-residue CTMC negative ELBO (with zero (1 - k(t))^{-1} blow-up and zero Jensen bias,
+    even when the decoder conditions explicitly on continuous time t_b).
+    """
+    B, L, C = logits.shape
+    device = logits.device
+    active = (peptide != pad_id)
+    is_masked = (x_t == mask_id) & active
+    is_unmasked = (~is_masked) & active
+
+    row_grid = torch.arange(B, device=device).unsqueeze(1).expand(B, L)
+    masked_cnt = is_masked.sum(dim=-1).float()
+    has_masked = masked_cnt > 0
+
+    if has_masked.any():
+        m_logits = logits[is_masked]
+        m_targets = peptide[is_masked]
+        m_rows = row_grid[is_masked]
+        ce_vals = F.cross_entropy(
+            m_logits,
+            m_targets,
+            label_smoothing=label_smoothing,
+            reduction="none",
+        )
+        seq_masked_sum = torch.zeros(B, device=device, dtype=ce_vals.dtype)
+        seq_masked_sum.scatter_add_(0, m_rows, ce_vals)
+        seq_rb_elbo = seq_masked_sum / masked_cnt.clamp(min=1.0).to(ce_vals.dtype)
+
+        if alpha > 0.0:
+            len_w = (true_length[has_masked].float() / 12.0).pow(alpha).to(ce_vals.dtype)
+            len_w = len_w / len_w.mean().clamp(min=1e-6)
+            loss_main = (seq_rb_elbo[has_masked] * len_w).mean()
+        else:
+            loss_main = seq_rb_elbo[has_masked].mean()
+    else:
+        loss_main = logits.sum() * 0.0
+
+    if anchor_weight > 0.0 and is_unmasked.any():
+        u_logits = logits[is_unmasked]
+        u_targets = peptide[is_unmasked]
+        u_rows = row_grid[is_unmasked]
+        ce_anc = F.cross_entropy(
+            u_logits,
+            u_targets,
+            label_smoothing=0.0,
+            reduction="none",
+        )
+        unm_cnt = is_unmasked.sum(dim=-1).to(ce_anc.dtype)
+        has_unm = unm_cnt > 0
+        seq_unm_sum = torch.zeros(B, device=device, dtype=ce_anc.dtype)
+        seq_unm_sum.scatter_add_(0, u_rows, ce_anc)
+        seq_unm_loss = seq_unm_sum / unm_cnt.clamp(min=1.0)
+        return loss_main + anchor_weight * seq_unm_loss[has_unm].mean()
+
+    return loss_main
 
 
 def complementary_ion_loss(

@@ -35,10 +35,50 @@ def append_jsonl(path: Path, payload: dict) -> None:
         handle.write(json.dumps(_to_builtin(payload)) + "\n")
 
 OFFICIAL_CHECKPOINTS: dict[str, dict[str, Any]] = {
+    "dfm_massive_kb_v3_final_ema.ckpt": {
+        "tag": "v0.4.0",
+        "url": os.environ.get("DFLOWNOVO_MASSIVEKB_V3_URL", ""),
+        "size": 238054179,
+        "description": "DFlowNovo v3 pure from-scratch MassIVE-KB model (1<=L<=50, top_k_peaks=400, 59.5M params, Rao-Blackwellized ELBO + WSD EMA)",
+        "aliases": [
+            "v3",
+            "massive-kb-v3",
+            "massive_kb_v3",
+            "dfm_massive_kb_v3",
+            "dfm_massive_kb_v3.ckpt",
+            "dfm_massive_kb_v3_final_ema",
+            "dfm_massive_kb_v3_final_ema.ckpt",
+            "DFlowNovo-v3",
+            "MassIVE-KB v3",
+        ],
+        "local_relpaths": [
+            "models/dfm_massive_kb_v3_final_ema.ckpt",
+            "models/dfm_massive_kb_v3.ckpt",
+            "checkpoints/dfm_massive_kb_v3_final_ema.ckpt",
+            "checkpoints/dfm_massive_kb_v3.ckpt",
+        ],
+    },
+    "dfm_massive_kb_v2.ckpt": {
+        "tag": "v0.3.5",
+        "url": os.environ.get("DFLOWNOVO_MASSIVEKB_V2_URL", ""),
+        "size": 238051817,
+        "description": "MassIVE-KB v2 WSD-annealed model (max length 50, top_k_peaks=200, 59.5M parameters)",
+        "aliases": [
+            "v2",
+            "massive-kb-v2",
+            "massive_kb_v2",
+            "dfm_massive_kb_v2",
+            "dfm_massive_kb_v2.ckpt",
+        ],
+        "local_relpaths": [
+            "models/dfm_massive_kb_v2.ckpt",
+            "checkpoints/dfm_massive_kb_v2.ckpt",
+        ],
+    },
     "dfm_massive_kb.ckpt": {
         "tag": "v0.3.0",
-        "url": "https://github.com/joelinator/JoelResearch/releases/download/v0.3.0/dfm_massive_kb.ckpt",
-        "size": 238063513,
+        "url": os.environ.get("DFLOWNOVO_MASSIVEKB_URL", ""),
+        "size": 238064830,
         "description": "MassIVE-KB model (max length 50, 59.5M parameters, trained on 28.2M spectra)",
         "aliases": [
             "massive-kb",
@@ -70,7 +110,7 @@ OFFICIAL_CHECKPOINTS: dict[str, dict[str, Any]] = {
     },
     "dfm_balanced_best.ckpt": {
         "tag": "v0.2.0",
-        "url": "https://github.com/joelinator/JoelResearch/releases/download/v0.2.0/dfm_balanced_best.ckpt",
+        "url": os.environ.get("DFLOWNOVO_BALANCED_URL", ""),
         "size": 475945737,
         "description": "Nine-Species fine-tuned model (max length 30, 59.5M parameters)",
         "aliases": [
@@ -94,6 +134,20 @@ OFFICIAL_CHECKPOINTS: dict[str, dict[str, Any]] = {
 }
 
 
+def resolve_default_checkpoint(repo_root: str | Path | None = None) -> str:
+    """Return the canonical relative path to the primary local checkpoint (preferring DFlowNovo v3)."""
+    root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[2]
+    for rel in (
+        "models/dfm_massive_kb_v3_final_ema.ckpt",
+        "models/dfm_massive_kb_v3.ckpt",
+        "models/dfm_massive_kb_v2.ckpt",
+        "models/dfm_massive_kb.ckpt",
+    ):
+        if (root / rel).is_file():
+            return rel
+    return "models/dfm_massive_kb_v3_final_ema.ckpt"
+
+
 def download_file_with_progress(
     url: str,
     dest_path: Path,
@@ -106,7 +160,7 @@ def download_file_with_progress(
 
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "Mozilla/5.0 (compatible; DFlowNovoDownloader/1.0; +https://github.com/joelinator/JoelResearch)"},
+        headers={"User-Agent": "Mozilla/5.0 (compatible; DFlowNovoDownloader/1.0)"},
     )
 
     print(f"Downloading checkpoint from GitHub release:\n  URL:  {url}")
@@ -269,14 +323,21 @@ def load_checkpoint(
 ) -> dict:
     """
     Load checkpoint dictionary from file, local path, or official model name.
-    
-    If path_or_model is not an existing file on disk and auto_download is True,
-    it will automatically resolve and download the model via ensure_checkpoint.
+    Prefers `weights_only=True` safe tensor unpickling and wraps plain-dict vocabularies
+    back into `data.data.Vocabulary` transparently.
     """
+    from data.data import Vocabulary
+
     path = Path(path_or_model)
     if not path.is_file() and auto_download:
         path = ensure_checkpoint(path_or_model)
-    return torch.load(path, map_location=map_location, weights_only=False)
+    try:
+        ckpt = torch.load(path, map_location=map_location, weights_only=True)
+    except Exception:
+        ckpt = torch.load(path, map_location=map_location, weights_only=False)
+    if isinstance(ckpt, dict) and isinstance(ckpt.get("vocabulary"), dict) and not isinstance(ckpt["vocabulary"], Vocabulary):
+        ckpt["vocabulary"] = Vocabulary(ckpt["vocabulary"])
+    return ckpt
 
 
 def empty_history() -> dict[str, list]:
@@ -345,7 +406,7 @@ def _clean_state_dict_keys(state_dict: dict[str, torch.Tensor], prefix: str = ""
 def infer_model_config_from_checkpoint(checkpoint: dict | str | Path) -> dict:
     """Automatically infer model architectural dimensions from checkpoint tensor keys and shapes."""
     if isinstance(checkpoint, (str, Path)):
-        checkpoint = torch.load(checkpoint, map_location="cpu", weights_only=False)
+        checkpoint = load_checkpoint(checkpoint, map_location="cpu")
     if "model_cfg" in checkpoint and isinstance(checkpoint["model_cfg"], dict):
         return dict(checkpoint["model_cfg"])
 

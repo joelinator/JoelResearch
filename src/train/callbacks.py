@@ -57,11 +57,19 @@ class EMACallback(pl.Callback):
                 self._init_shadow_params(pl_module)
             with torch.no_grad():
                 one_minus_decay = 1.0 - self.decay
+                shadows = []
+                sources = []
                 for name, param in pl_module.named_parameters():
                     if param.requires_grad and name in self.shadow_params:
-                        self.shadow_params[name].mul_(self.decay).add_(
-                            param.data, alpha=one_minus_decay
-                        )
+                        s = self.shadow_params[name]
+                        if s.dtype == param.data.dtype and s.device == param.data.device:
+                            shadows.append(s)
+                            sources.append(param.data)
+                        else:
+                            s.mul_(self.decay).add_(param.data.to(s.device, dtype=s.dtype), alpha=one_minus_decay)
+                if shadows:
+                    torch._foreach_mul_(shadows, self.decay)
+                    torch._foreach_add_(shadows, sources, alpha=one_minus_decay)
 
     def on_validation_start(self, trainer: pl.Trainer, pl_module: pl.LightningModule) -> None:
         # Swap in EMA weights for validation evaluation

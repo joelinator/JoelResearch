@@ -162,6 +162,15 @@ def normalize_peptide_sequence(sequence: str) -> str:
     if not sequence:
         return ""
     sequence = sequence.strip(".")
+    # 0. ProForma named modifications (Casanovo v5 / PSI-MS ProForma v2)
+    sequence = sequence.replace("[Acetyl]-", "(+42.01)").replace("[Acetyl]", "(+42.01)")
+    sequence = sequence.replace("[Carbamyl]-", "(+43.01)").replace("[Carbamyl]", "(+43.01)")
+    sequence = sequence.replace("[Ammonia-loss]-", "(-17.03)").replace("[Ammonia-loss]", "(-17.03)")
+    sequence = sequence.replace("C[Carbamidomethyl]", "C(cam)")
+    sequence = sequence.replace("M[Oxidation]", "M(ox)")
+    sequence = sequence.replace("N[Deamidated]", "N(deam)")
+    sequence = sequence.replace("Q[Deamidated]", "Q(deam)")
+    sequence = re.sub(r"([STY])\[Phospho\]", r"\1(ph)", sequence)
     # 1. Acetylation (+42.01)
     sequence = re.sub(r"([A-Z])\[42\.01\d*\]", r"(+42.01)\1", sequence)
     # 2. Carbamylation (+43.01)

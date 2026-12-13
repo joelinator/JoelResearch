@@ -11,17 +11,23 @@ from eval.evaluate import evaluate_teacher_forced
 from flow_matching.sampling import (
     sample_noising_step_mask,
     sample_noising_step_uniform,
+    sample_rao_blackwell_mask_and_time,
+    special_token_ids,
 )
-from flow_matching.scheduler import cosine_scheduler
+from flow_matching.scheduler import cosine_scheduler, inverse_cosine_scheduler
 from train.factory import build_models
 from train.loss import (
+    GAMMA_FINAL,
+    LAMBDA_FINAL,
     gamma_schedule,
     lambda_schedule,
     length_loss,
     length_weighted_peptide_loss,
+    masked_elbo_peptide_loss,
     mass_loss_hubert,
     mass_loss_hubert_cum,
     peptide_loss,
+    rao_blackwell_masked_elbo_loss,
 )
 from train.utils import length_noiser
 
@@ -123,10 +129,16 @@ class DFMLightningModule(pl.LightningModule):
             mask_self_attention = self.args.get("mask_self_attention", True)
             seq_padding_mask = ~active_mask if mask_self_attention else None
 
-        time = torch.rand(batch_size, device=self.device).clamp(1e-7, 1 - 1e-7)
-        kt, _kt_derivative = self.scheduler(time)
+        raw_scheme = str(self.args.get("noising_scheme", "mask")).lower()
+        noising_scheme = "mask" if raw_scheme in ("mask", "absorbing") else raw_scheme
+        pad_id, mask_id = special_token_ids(self.vocabulary)
+        use_rb_elbo = bool(self.args.get("use_rao_blackwell_elbo", False)) and (noising_scheme == "mask")
+        use_masked_elbo = bool(self.args.get("use_masked_elbo_loss", False)) and (noising_scheme == "mask")
+        use_subs_mass = use_rb_elbo or use_masked_elbo
 
-        spectrum_emb_cls, spectrum_emb_peaks, peak_mask = self.spectrum_encoder(
+        comp_enc = getattr(self, "_compiled_encoder", None)
+        enc_fn = comp_enc if comp_enc is not None else self.spectrum_encoder
+        spectrum_emb_cls, spectrum_emb_peaks, peak_mask = enc_fn(
             mz_array,
             mz_complementary,
             intensity_array,
@@ -139,11 +151,37 @@ class DFMLightningModule(pl.LightningModule):
             need_guidance=(mode == "train"),
         )
 
-        noising_scheme = self.args.get("noising_scheme", "mask")
-        if noising_scheme == "mask":
-            x_t = sample_noising_step_mask(kt, sequence, self.vocabulary, padding_mask=padded_mask)
+        if use_rb_elbo and not self.implicit_length:
+            x_t, time, _m_counts = sample_rao_blackwell_mask_and_time(
+                sequence,
+                length,
+                self.vocabulary,
+                padding_mask=padded_mask,
+                inverse_scheduler_fn=inverse_cosine_scheduler,
+                stratified=(mode == "train"),
+            )
+            _kt_derivative = None
         else:
-            x_t = sample_noising_step_uniform(kt, sequence, self.vocabulary, padding_mask=padded_mask)
+            if mode == "train" and self.args.get("stratified_time_sampling", False) and batch_size > 1:
+                u = (
+                    torch.arange(batch_size, device=self.device, dtype=torch.float32)
+                    + torch.rand(batch_size, device=self.device)
+                ) / float(batch_size)
+                time = u[torch.randperm(batch_size, device=self.device)].clamp(1e-5, 1.0 - 1e-5)
+            else:
+                time = torch.rand(batch_size, device=self.device).clamp(1e-7, 1 - 1e-7)
+            kt, _kt_derivative = self.scheduler(time)
+
+            if noising_scheme == "mask":
+                x_t = sample_noising_step_mask(
+                    kt,
+                    sequence,
+                    self.vocabulary,
+                    padding_mask=padded_mask,
+                    ensure_at_least_one_mask=(mode == "train" and use_masked_elbo),
+                )
+            else:
+                x_t = sample_noising_step_uniform(kt, sequence, self.vocabulary, padding_mask=padded_mask)
 
         length_logits = self.length_predictor(
             spectrum_emb_cls,
@@ -153,7 +191,9 @@ class DFMLightningModule(pl.LightningModule):
 
         true_length = length
 
-        peptide_logits = self.decoder(
+        comp_dec = getattr(self, "_compiled_decoder", None)
+        dec_fn = comp_dec if comp_dec is not None else self.decoder
+        peptide_logits = dec_fn(
             time,
             precursor_mass,
             precursor_charge,
@@ -173,6 +213,33 @@ class DFMLightningModule(pl.LightningModule):
                 label_smoothing=label_smoothing,
             )
             len_loss = torch.tensor(0.0, device=self.device)
+        elif use_rb_elbo:
+            decoder_loss = rao_blackwell_masked_elbo_loss(
+                peptide_logits,
+                sequence,
+                x_t=x_t,
+                true_length=true_length,
+                pad_id=pad_id,
+                mask_id=mask_id,
+                label_smoothing=label_smoothing,
+                alpha=float(self.args.get("length_weight_alpha", 0.5)),
+                anchor_weight=float(self.args.get("anchor_weight", 0.02)),
+            )
+            len_loss = length_loss(length_logits, true_length)
+        elif use_masked_elbo:
+            decoder_loss = masked_elbo_peptide_loss(
+                peptide_logits,
+                sequence,
+                x_t=x_t,
+                true_length=true_length,
+                pad_id=pad_id,
+                mask_id=mask_id,
+                kt_derivative=_kt_derivative,
+                label_smoothing=label_smoothing,
+                alpha=float(self.args.get("length_weight_alpha", 0.5)),
+                anchor_weight=float(self.args.get("anchor_weight", 0.05)),
+            )
+            len_loss = length_loss(length_logits, true_length)
         elif self.args.get("use_length_weighted_loss", False) and mode == "train":
             decoder_loss = length_weighted_peptide_loss(
                 peptide_logits,
@@ -195,15 +262,24 @@ class DFMLightningModule(pl.LightningModule):
         epoch = self.current_epoch
         trainer = getattr(self, "_trainer", None)
         total_epochs = (trainer.max_epochs if trainer is not None else None) or self.args.get("epochs", 30)
-        lambd = lambda_schedule(epoch, total_epochs)
-        gamma = gamma_schedule(epoch, total_epochs)
+        if self.args.get("warmstart_aux_weights", False):
+            lambd = float(self.args.get("lambda_final", LAMBDA_FINAL))
+            gamma = float(self.args.get("gamma_final", GAMMA_FINAL))
+        else:
+            lambd = lambda_schedule(epoch, total_epochs)
+            gamma = gamma_schedule(epoch, total_epochs)
 
         if not is_length_noised:
+            subs_xt = x_t if use_subs_mass else None
+            subs_mask = mask_id if use_subs_mass else None
             mass_loss = mass_loss_hubert(
                 peptide_logits,
                 self.aa_masses,
                 precursor_mass,
                 active_mask=active_mask,
+                x_t=subs_xt,
+                mask_id=subs_mask,
+                vocab_aa_masses=self.full_aa_masses if use_subs_mass else None,
             )
             cum_mass_loss = mass_loss_hubert_cum(
                 peptide_logits,
@@ -211,6 +287,8 @@ class DFMLightningModule(pl.LightningModule):
                 sequence,
                 active_mask=active_mask,
                 vocab_aa_masses=self.full_aa_masses,
+                x_t=subs_xt,
+                mask_id=subs_mask,
             )
 
             loss = decoder_loss + (0.0 if self.implicit_length else lambd * len_loss) + .5*gamma * mass_loss + .5*gamma * cum_mass_loss
@@ -269,6 +347,7 @@ class DFMLightningModule(pl.LightningModule):
         if not getattr(self, "_val_proxy_batches", None):
             return
 
+        from inference.knapsack_dp import ExactReachabilityDP
         from inference.predict import predict_peptide
         from eval.evaluate import sequences_from_batch
         from eval.metrics import calibrate_score_threshold, compute_denovo_metrics, peptide_matches_mass_based
@@ -281,6 +360,9 @@ class DFMLightningModule(pl.LightningModule):
         top_k_lengths = int(self.args.get("top_k_lengths", 3))
         alpha = float(self.args.get("length_beam_alpha", 0.01))
         eval_chunk_size = int(self.args.get("eval_chunk_size", 256))
+        knapsack_tol_da = float(self.args.get("knapsack_tol_da", 0.10))
+        raw_scheme = str(self.args.get("noising_scheme", "mask")).lower()
+        eval_scheme = "mask" if raw_scheme in ("mask", "absorbing") else raw_scheme
 
         predictions = []
         targets = []
@@ -289,6 +371,11 @@ class DFMLightningModule(pl.LightningModule):
         scores_all = []
 
         device = self.device
+        reach_dp = (
+            ExactReachabilityDP.get_default(device=device, tol_da=knapsack_tol_da)
+            if (not self.implicit_length and self.args.get("use_knapsack_filter", True))
+            else None
+        )
         amp_dtype = (
             torch.bfloat16
             if torch.cuda.is_available() and torch.cuda.is_bf16_supported()
@@ -346,7 +433,7 @@ class DFMLightningModule(pl.LightningModule):
                             guidance=self.guidance,
                             scheduler=self.scheduler,
                             num_steps=num_steps,
-                            noising_scheme=self.args.get("noising_scheme", "mask"),
+                            noising_scheme=eval_scheme,
                             eta=float(self.args.get("eta", 0.0)),
                             guidance_scale=guidance_scale,
                             top_k_lengths=top_k_lengths,
@@ -360,6 +447,8 @@ class DFMLightningModule(pl.LightningModule):
                             implicit_length=self.implicit_length,
                             max_peptide_length=int(self.args.get("max_length", 30)),
                             use_knapsack_filter=not self.implicit_length and self.args.get("use_knapsack_filter", True),
+                            knapsack_tol_da=knapsack_tol_da,
+                            reachability_dp=reach_dp,
                         )
 
                     predictions.extend(pred_seqs)
@@ -415,8 +504,10 @@ class DFMLightningModule(pl.LightningModule):
 
             # Nested names for TensorBoard grouping
             self.log("valid/unthresholded_exact_acc", metrics.exact_peptide_accuracy, sync_dist=True)
+            self.log("valid/unthresholded_exact_acc_il", metrics.exact_peptide_accuracy_il, sync_dist=True)
             self.log("valid/unthresholded_mass_acc", metrics.mass_peptide_accuracy, sync_dist=True)
             self.log("valid/gen_exact_accuracy", metrics.exact_peptide_accuracy, sync_dist=True)
+            self.log("valid/gen_exact_accuracy_il", metrics.exact_peptide_accuracy_il, sync_dist=True)
             self.log("valid/gen_mass_accuracy", metrics.mass_peptide_accuracy, sync_dist=True)
             self.log("valid/gen_exact_precision", metrics.peptide_precision_exact, sync_dist=True)
             self.log("valid/gen_exact_recall", metrics.peptide_recall_exact, sync_dist=True)
@@ -466,20 +557,55 @@ class DFMLightningModule(pl.LightningModule):
             except Exception as e:
                 print(f"Warning: Failed to save PAUC plot/metrics during validation: {e}")
 
+    def on_fit_start(self) -> None:
+        if self.args.get("compile", False) and self.device.type == "cuda" and hasattr(torch, "compile"):
+            if not getattr(self, "_compiled_on_gpu", False):
+                try:
+                    object.__setattr__(self, "_compiled_encoder", torch.compile(self.spectrum_encoder, dynamic=True))
+                    object.__setattr__(self, "_compiled_decoder", torch.compile(self.decoder, dynamic=True))
+                    self._compiled_on_gpu = True
+                    print("[DFMLightningModule] Enabled torch.compile(dynamic=True) on CUDA encoder & decoder (preserving clean state_dict keys).", flush=True)
+                except Exception as e:
+                    print(f"[DFMLightningModule] Warning: torch.compile skipped ({e}).", flush=True)
+
+    def optimizer_zero_grad(self, epoch: int, batch_idx: int, optimizer) -> None:
+        optimizer.zero_grad(set_to_none=True)
+
     def configure_optimizers(self):
         import math
         from torch.optim.lr_scheduler import LambdaLR
 
-        optimizer = torch.optim.AdamW(
-            self.parameters(),
-            lr=self.args.get("learning_rate", 3e-4),
-            weight_decay=self.args.get("weight_decay", 0.01),
-        )
+        weight_decay = float(self.args.get("weight_decay", 0.01))
+        lr = float(self.args.get("learning_rate", 3e-4))
+        decay_params = []
+        no_decay_params = []
+        for name, param in self.named_parameters():
+            if not param.requires_grad:
+                continue
+            if param.ndim < 2 or "norm" in name or "bias" in name or "cls_token" in name or "ada_" in name:
+                no_decay_params.append(param)
+            else:
+                decay_params.append(param)
+
+        param_groups = [
+            {"params": decay_params, "weight_decay": weight_decay},
+            {"params": no_decay_params, "weight_decay": 0.0},
+        ]
+        use_foreach = any(p.is_cuda for p in self.parameters() if p.requires_grad)
+        opt_kwargs = {"lr": lr, "betas": (0.9, 0.999), "eps": 1e-8}
+        if use_foreach:
+            opt_kwargs["foreach"] = True
+        try:
+            optimizer = torch.optim.AdamW(param_groups, **opt_kwargs)
+        except (TypeError, RuntimeError):
+            opt_kwargs.pop("foreach", None)
+            optimizer = torch.optim.AdamW(param_groups, **opt_kwargs)
         
         # Total optimization steps across all epochs, accounting for multi-GPU and gradient accumulation.
         total_steps = self.args.get("total_steps")
         if total_steps is None or total_steps <= 0:
-            total_steps = getattr(self.trainer, "estimated_stepping_batches", -1)
+            tr = getattr(self, "_trainer", None)
+            total_steps = getattr(tr, "estimated_stepping_batches", -1) if tr is not None else -1
         if total_steps is None or total_steps <= 0:
             total_steps = 100000  # Safe fallback
         

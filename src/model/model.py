@@ -6,6 +6,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint as grad_checkpoint
 
 from .layers import (
     AdaNLayers,
@@ -20,6 +21,48 @@ from config.defaults import MODEL_CONFIG
 from data.lengths import MAX_PEPTIDE_LENGTH, MIN_PEPTIDE_LENGTH, NUM_LENGTH_CLASSES
 
 
+def _mha_sdpa_forward(
+    mha: nn.MultiheadAttention,
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    key_padding_mask: torch.Tensor | None = None,
+    training: bool = False,
+) -> torch.Tensor:
+    """
+    VRAM-efficient fused SDPA execution reusing standard `nn.MultiheadAttention` weights
+    (100% state_dict compatible with existing checkpoints, zero O(B*H*Q*K) mask materialization,
+    and zero host-device stream synchronizations).
+    """
+    B, Q_len, D = query.shape
+    K_len = key.shape[1]
+    H = mha.num_heads
+    head_dim = D // H
+
+    if query is key and key is value:
+        qkv = F.linear(query, mha.in_proj_weight, mha.in_proj_bias)
+        q, k, v = qkv.chunk(3, dim=-1)
+    else:
+        w_q, w_k, w_v = mha.in_proj_weight.chunk(3, dim=0)
+        if mha.in_proj_bias is not None:
+            b_q, b_k, b_v = mha.in_proj_bias.chunk(3, dim=0)
+        else:
+            b_q = b_k = b_v = None
+        q = F.linear(query, w_q, b_q)
+        k = F.linear(key, w_k, b_k)
+        v = F.linear(value, w_v, b_v)
+
+    q = q.view(B, Q_len, H, head_dim).transpose(1, 2)
+    k = k.view(B, K_len, H, head_dim).transpose(1, 2)
+    v = v.view(B, K_len, H, head_dim).transpose(1, 2)
+
+    attn_mask = (~key_padding_mask).view(B, 1, 1, K_len) if key_padding_mask is not None else None
+    drop_p = mha.dropout if training else 0.0
+    out = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, dropout_p=drop_p)
+    out = out.transpose(1, 2).contiguous().view(B, Q_len, D)
+    return F.linear(out, mha.out_proj.weight, mha.out_proj.bias)
+
+
 class SpectrumEncoder(nn.Module):
     def __init__(
         self,
@@ -28,6 +71,7 @@ class SpectrumEncoder(nn.Module):
         nhead: int = 8,
         dim_feedforward: int = 1536,
         dropout: float = 0.1,
+        gradient_checkpointing: bool = False,
     ):
         super().__init__()
         self.mz_encoder = MzArrayEncoder(emb_dim=model_dim // 2)
@@ -35,6 +79,7 @@ class SpectrumEncoder(nn.Module):
         self.intensity_proj = nn.Linear(1, model_dim)
         self.peak_proj = nn.Linear(model_dim * 2, model_dim)
         self.peak_norm = nn.LayerNorm(model_dim)
+        self.gradient_checkpointing = gradient_checkpointing
 
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=model_dim,
@@ -44,9 +89,22 @@ class SpectrumEncoder(nn.Module):
             batch_first=True,
             norm_first=True,  # Pre-LayerNorm avoids vanishing gradients in deep layers
         )
-        self.transformer_encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
+        self.transformer_encoder = nn.TransformerEncoder(
+            encoder_layer,
+            num_layers=num_layers,
+            enable_nested_tensor=False,
+        )
         self.final_norm = nn.LayerNorm(model_dim)
         self.cls_token = nn.Parameter(torch.randn(model_dim))
+
+    @staticmethod
+    def _run_enc_layer(layer: nn.TransformerEncoderLayer, x: torch.Tensor, full_mask: torch.Tensor, training: bool) -> torch.Tensor:
+        h = layer.norm1(x)
+        attn_out = _mha_sdpa_forward(layer.self_attn, h, h, h, key_padding_mask=full_mask, training=training)
+        x = x + layer.dropout1(attn_out)
+        h2 = layer.norm2(x)
+        ff = layer.linear2(layer.dropout(layer.activation(layer.linear1(h2))))
+        return x + layer.dropout2(ff)
 
     def forward(self, mz1, mz2, intensity, spectrum_mask):
         """
@@ -62,19 +120,27 @@ class SpectrumEncoder(nn.Module):
         batch_size = mz1.shape[0]
         device = mz1.device
 
-        cls_token = self.cls_token.expand(batch_size, 1, -1)
         cls_mask = torch.zeros(batch_size, 1, dtype=torch.bool, device=device)
         full_mask = torch.cat((cls_mask, spectrum_mask), dim=1)
 
         # Fuse mz1, complementary mz2, and intensity per peak into a single D-dim token
-        mz1_emb = self.mz_encoder(mz1)
-        mz2_emb = self.comp_mz_encoder(mz2)
-        mz_combined = torch.cat([mz1_emb, mz2_emb], dim=-1)
         int_emb = self.intensity_proj(intensity.unsqueeze(-1))
-        peak_tokens = self.peak_norm(self.peak_proj(torch.cat([mz_combined, int_emb], dim=-1)))
+        mz1_emb = self.mz_encoder(mz1).to(dtype=int_emb.dtype)
+        mz2_emb = self.comp_mz_encoder(mz2).to(dtype=int_emb.dtype)
+        peak_tokens = self.peak_norm(self.peak_proj(torch.cat([mz1_emb, mz2_emb, int_emb], dim=-1)))
 
+        cls_token = self.cls_token.to(dtype=peak_tokens.dtype).expand(batch_size, 1, -1)
         x = torch.cat((cls_token, peak_tokens), dim=1)
-        x = self.transformer_encoder(x, src_key_padding_mask=full_mask)
+
+        use_ckpt = self.training and (
+            self.gradient_checkpointing or (mz1.is_cuda and batch_size * mz1.shape[1] > 380_000)
+        )
+        for layer in self.transformer_encoder.layers:
+            if use_ckpt:
+                x = grad_checkpoint(self._run_enc_layer, layer, x, full_mask, self.training, use_reentrant=False)
+            else:
+                x = self._run_enc_layer(layer, x, full_mask, self.training)
+
         x = self.final_norm(x)
         return x[:, 0, :], x[:, 1:, :], spectrum_mask
 
@@ -103,27 +169,27 @@ class DecoderBlock(nn.Module):
             shift_mlp, scale_mlp, gate_mlp,
         ) = self.ada_ln(conditioner)
 
-        # 1. Self-Attention with AdaLN modulation and residual gate
+        # 1. Self-Attention with AdaLN modulation and fused SDPA
         norm_x1 = modulate(self.norm1(x), shift_msa, scale_msa)
-        attn_out, _ = self.self_attention(
-            query=norm_x1,
-            key=norm_x1,
-            value=norm_x1,
+        attn_out = _mha_sdpa_forward(
+            self.self_attention,
+            norm_x1,
+            norm_x1,
+            norm_x1,
             key_padding_mask=sequence_padding_mask,
+            training=self.training,
         )
         x = x + gate_msa.unsqueeze(1) * attn_out
 
-        # 2. Cross-Attention with AdaLN modulation and residual gate
+        # 2. Cross-Attention with AdaLN modulation and fused SDPA (branchless, zero stream sync)
         norm_x2 = modulate(self.norm2(x), shift_cross, scale_cross)
-        cross_mask = full_mask
-        if cross_mask is not None and cross_mask.all(dim=-1).any():
-            cross_mask = cross_mask.clone()
-            cross_mask[cross_mask.all(dim=-1), 0] = False
-        cross_out, _ = self.cross_attention(
-            query=norm_x2,
-            key=y,
-            value=y,
-            key_padding_mask=cross_mask,
+        cross_out = _mha_sdpa_forward(
+            self.cross_attention,
+            norm_x2,
+            y,
+            y,
+            key_padding_mask=full_mask,
+            training=self.training,
         )
         x = x + gate_cross.unsqueeze(1) * cross_out
 
@@ -149,8 +215,10 @@ class DFMPeptideDecoder(nn.Module):
         num_heads: int = 8,
         dropout: float = 0.1,
         implicit_length: bool = False,
+        gradient_checkpointing: bool = False,
     ):
         super().__init__()
+        self.gradient_checkpointing = gradient_checkpointing
         if mask_token_id is None:
             mask_token_id = vocab_size - 1
         if pad_token_id is None:
@@ -271,16 +339,39 @@ class DFMPeptideDecoder(nn.Module):
             torch.cat((c_emb, m_emb, t, length_emb), dim=-1)
         )
 
-        x = peptide_emb + pos_emb
+        x = peptide_emb + pos_emb.to(dtype=peptide_emb.dtype)
         y = self.spectrum_proj(spectrum_embeddings)
+
+        safe_full_mask = full_mask
+        if safe_full_mask is not None and safe_full_mask.shape[1] > 0:
+            first_col = torch.arange(safe_full_mask.shape[1], device=safe_full_mask.device).unsqueeze(0) == 0
+            safe_full_mask = safe_full_mask & ~(safe_full_mask.all(dim=-1, keepdim=True) & first_col)
+
+        safe_seq_mask = sequence_padding_mask
+        if safe_seq_mask is not None and safe_seq_mask.shape[1] > 0:
+            first_seq = torch.arange(safe_seq_mask.shape[1], device=safe_seq_mask.device).unsqueeze(0) == 0
+            safe_seq_mask = safe_seq_mask & ~(safe_seq_mask.all(dim=-1, keepdim=True) & first_seq)
+
+        use_ckpt = self.gradient_checkpointing and self.training
         for block in self.decoder_blocks:
-            x = block(
-                precursor_m_c_t_l,
-                x,
-                y,
-                full_mask=full_mask,
-                sequence_padding_mask=sequence_padding_mask,
-            )
+            if use_ckpt:
+                x = grad_checkpoint(
+                    block,
+                    precursor_m_c_t_l,
+                    x,
+                    y,
+                    safe_full_mask,
+                    safe_seq_mask,
+                    use_reentrant=False,
+                )
+            else:
+                x = block(
+                    precursor_m_c_t_l,
+                    x,
+                    y,
+                    full_mask=safe_full_mask,
+                    sequence_padding_mask=safe_seq_mask,
+                )
             if sequence_padding_mask is not None:
                 x = x.masked_fill(sequence_padding_mask.unsqueeze(-1), 0.0)
 

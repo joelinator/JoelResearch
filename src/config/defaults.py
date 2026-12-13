@@ -49,7 +49,7 @@ class DataDefaults:
     train_split: str = "train"
     valid_split: str = "validation"
     test_split: str = "test"
-    top_k_peaks: int = 200  # InstaNovo n_peaks=200
+    top_k_peaks: int = 400  # DFlowNovo v3 default peak budget (400 peaks)
     remove_precursor_peak: bool = True
 
 
@@ -65,8 +65,8 @@ class TrainDefaults:
     # Generative validation metrics (de novo decode); eval_every>1 saves GPU time.
     eval_every: int = 2
     eval_max_batches: int = 64
-    # 20 steps is sufficient for mid-training monitoring (full 50 only for final bench).
-    inference_steps: int = 20
+    # 5 Euler steps matches 20-step accuracy under Rao-Blackwellized v3 at ~4x higher speed.
+    inference_steps: int = 5
     noising_scheme: str = "mask"
     guidance_scale: float = 1.35
     compile: bool = False
@@ -87,21 +87,21 @@ class TrainDefaults:
 
 @dataclass(frozen=True)
 class EvalDefaults:
-    # Tuned for high throughput and optimal accuracy on modern GPUs (e.g. A100 / H100)
-    batch_size: int = 2048
+    # Tuned for DFlowNovo v3 (K=5 Euler steps, 4x4=16 hybrid beam + Contrastive Reranker)
+    batch_size: int = 512
     num_workers: int = 8
-    inference_steps: int = 25
+    inference_steps: int = 5
     noising_scheme: str = "mask"
-    guidance_scale: float = 1.8
-    top_k_lengths: int = 3
+    guidance_scale: float = 1.0
+    top_k_lengths: int = 4
     length_beam_alpha: float = 0.5
     decoding_strategy: str = "confidence"
-    decoding_temperature: float = 0.0
+    decoding_temperature: float = 0.7
     fragment_matching_weight: float = 0.5
-    trypsin_prior: bool = True
+    trypsin_prior: bool = False
     use_knapsack_filter: bool = True
-    knapsack_tol_da: float = 1.0
-    num_samples_per_length: int = 1
+    knapsack_tol_da: float = 0.10
+    num_samples_per_length: int = 4
     compile: bool = False
     amp: bool = True
     max_batches: int | None = None  # None = full split

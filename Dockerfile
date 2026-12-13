@@ -1,23 +1,21 @@
-FROM google/cloud-sdk:slim
+FROM pytorch/pytorch:2.4.1-cuda12.4-cudnn9-runtime
 
 WORKDIR /workspace
 
-# Install system utilities, Python and Git
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 \
-    python3-pip \
     git \
-    openssh-client \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
+COPY requirements.txt pyproject.toml ./
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
 
-# Install lightweight CPU PyTorch wheel (~150MB vs ~5GB CUDA wheels) since orchestrator runs on CPU,
-# while heavy GPU computing is executed remotely on the A100 VM.
-RUN pip install --no-cache-dir --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu \
-    && pip install --no-cache-dir --break-system-packages -r requirements.txt
+COPY src ./src
+COPY scripts ./scripts
+COPY tests ./tests
+COPY data/sample_spectra.mgf ./data/sample_spectra.mgf
 
-COPY . .
+RUN pip install --no-cache-dir --no-deps -e .
 
-CMD ["python3", "run_job.py"]
+CMD ["pytest", "-v"]
