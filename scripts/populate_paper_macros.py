@@ -747,6 +747,79 @@ def main():
             macros[f"spPepCell{mtag}{grp_tag}"] = pc[mtag]
             macros[f"spAACell{mtag}{grp_tag}"] = ac[mtag]
 
+    # 8. Multi-Objective Loss & Gradient-Interference Ablation Macros
+    loss_abl = load_json(V3_DIR, "multi_objective_loss_ablation.json")
+    gp = loss_abl["gradient_geometry_probe"]
+    macros["lossProbeMassNormInit"] = f"{gp['random_init_mkb']['grad_norm_ratio_bothMass_vs_ce_dec_pct']:.2f}"
+    macros["lossProbeMassNormVal"] = f"{gp['unseen_ninespecies_val']['grad_norm_ratio_bothMass_vs_ce_dec_pct']:.2f}"
+    macros["lossProbeMassNormConv"] = f"{gp['converged_mkb']['grad_norm_ratio_bothMass_vs_ce_dec_pct']:.2f}"
+    macros["lossProbeLenNormVal"] = f"{gp['unseen_ninespecies_val']['grad_norm_ratio_len_vs_dfm_enc_pct']:.1f}"
+    macros["lossProbeLenNormConv"] = f"{gp['converged_mkb']['grad_norm_ratio_len_vs_dfm_enc_pct']:.1f}"
+    macros["lossProbeCosBodyVal"] = fmt_signed(gp["unseen_ninespecies_val"]["cos_ce_vs_bothMass_body"], 3)
+    macros["lossProbeCosLenVal"] = fmt_signed(gp["unseen_ninespecies_val"]["cos_dfm_vs_len_enc"], 3)
+
+    t1 = loss_abl["tier1_compact_from_scratch_convergence"]
+    t1_map = [
+        ("AOne", "A1_pure_ctmc_detach_len"),
+        ("ATwo", "A2_ctmc_joint_len_no_mass"),
+        ("AThree", "A3_v3_default_gamma008"),
+        ("AFour", "A4_strong_mass_gamma100"),
+        ("AFive", "A5_detach_len_plus_prefix_cum"),
+        ("ASix", "A6_pure_ctmc_JOINT_len_zero_anc_ls"),
+        ("ASeven", "A7_detach_len_plus_BOTH_prec_and_cum"),
+    ]
+    for tag, key in t1_map:
+        r1k = t1[key]["results"]["step_1000"]
+        r2k = t1[key]["results"]["step_2000"]
+        r3k = t1[key]["results"]["step_3200"]
+        macros[f"lossArm{tag}CEOneK"] = f"{r1k['val_ce_loss']:.4f}"
+        macros[f"lossArm{tag}CETwoK"] = f"{r2k['val_ce_loss']:.4f}"
+        macros[f"lossArm{tag}CEThreeK"] = f"{r3k['val_ce_loss']:.4f}"
+        macros[f"lossArm{tag}AAOneK"] = f"{r1k['flow_pmc_aa_f1']:.2f}"
+        macros[f"lossArm{tag}AAThreeK"] = f"{r3k['flow_pmc_aa_f1']:.2f}"
+        macros[f"lossArm{tag}OraThreeK"] = f"{r3k['flow_pmc_oracle16_pep_acc']:.2f}"
+        macros[f"lossArm{tag}LenThreeK"] = f"{r3k['len_top1_acc']:.2f}"
+
+    macros["lossDiffDetachCE"] = fmt_signed(
+        t1["A1_pure_ctmc_detach_len"]["results"]["step_3200"]["val_ce_loss"]
+        - t1["A6_pure_ctmc_JOINT_len_zero_anc_ls"]["results"]["step_3200"]["val_ce_loss"],
+        3,
+    )
+    macros["lossDiffCumVsPureCE"] = fmt_signed(
+        t1["A5_detach_len_plus_prefix_cum"]["results"]["step_3200"]["val_ce_loss"]
+        - t1["A1_pure_ctmc_detach_len"]["results"]["step_3200"]["val_ce_loss"],
+        3,
+    )
+    macros["lossDiffCumVsVThreeCE"] = fmt_signed(
+        t1["A5_detach_len_plus_prefix_cum"]["results"]["step_3200"]["val_ce_loss"]
+        - t1["A3_v3_default_gamma008"]["results"]["step_3200"]["val_ce_loss"],
+        3,
+    )
+    macros["lossRatioCumVsVThreeAA"] = f"{t1['A5_detach_len_plus_prefix_cum']['results']['step_3200']['flow_pmc_aa_f1'] / t1['A3_v3_default_gamma008']['results']['step_3200']['flow_pmc_aa_f1']:.2f}"
+
+    p59 = loss_abl["prior_59M_from_scratch_early_probe"]
+    macros["lossBigDetachCE"] = f"{p59['A1_pure_ctmc_detach_len_step1400']['val_ce_loss']:.4f}"
+    macros["lossBigDetachAA"] = f"{p59['A1_pure_ctmc_detach_len_step1400']['flow_pmc_aa_f1']:.2f}"
+    macros["lossBigJointCE"] = f"{p59['A2_joint_len_no_mass_step1400']['val_ce_loss']:.4f}"
+    macros["lossBigJointAA"] = f"{p59['A2_joint_len_no_mass_step1400']['flow_pmc_aa_f1']:.2f}"
+
+    t2 = loss_abl["tier2_full_59M_predecay_annealing"]
+    t2_map = [
+        ("BPre", t2["B0_predecay_160k_frozen"]),
+        ("BFin", t2["B0_final_ema_195k_frozen"]),
+        ("BOne", t2["B1_pure_ctmc_detach_len"]["results"]["step_800"]),
+        ("BTwo", t2["B2_joint_len_no_mass"]["results"]["step_800"]),
+        ("BThree", t2["B3_v3_default_gamma008"]["results"]["step_800"]),
+        ("BFour", t2["B4_strong_mass_gamma100"]["results"]["step_800"]),
+    ]
+    for tag, d_pol in t2_map:
+        macros[f"lossPol{tag}Uncon"] = f"{d_pol['uncon_pep_acc']:.2f}"
+        macros[f"lossPol{tag}Knap"] = f"{d_pol['knap_pep_acc']:.2f}"
+        macros[f"lossPol{tag}PMCLP"] = f"{d_pol['flow_pmc_logprob_pep_acc']:.2f}"
+        macros[f"lossPol{tag}Ora"] = f"{d_pol['flow_pmc_oracle16_pep_acc']:.2f}"
+        macros[f"lossPol{tag}Full"] = f"{d_pol['flow_pmc_full_verif_gibbs_pep_acc']:.2f}"
+        macros[f"lossPol{tag}AA"] = f"{d_pol['flow_pmc_aa_f1']:.2f}"
+
     # Sanity-check: ensure every macro name consists solely of ASCII letters [A-Za-z]
     for k in macros:
         if not k.isalpha():

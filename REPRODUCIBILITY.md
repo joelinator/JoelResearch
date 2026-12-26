@@ -40,9 +40,10 @@ This guide documents the exact environment, checkpoints, commands, and zero-leak
     --output-json artifacts/icml2027/v3/massivekb_flow_pmc_reranker_summary.json
 ```
 
-### Step 2: Run Complete `DFlowNovo` (`Flow-PMC` + Verifier + LOO Gibbs) Benchmark, Ablation ($K, C, P$, Dynamics), Multi-Model FDR & 9-Species Suite
+### Step 2: Run Complete `DFlowNovo` (`Flow-PMC` + Verifier + LOO Gibbs) Benchmark, Ablation ($K, C, P$, Dynamics, Loss), Multi-Model FDR & 9-Species Suite
 ```bash
 bash scripts/run_icml2027_flow_pmc_suite.sh
+.venv/bin/python scripts/eval_multi_objective_loss_ablation.py --probe-only
 ```
 
 ### Step 3: Regenerate 100% Type-1 Vector Figures, Statistical Tests, LaTeX Macros, PDF & Executed Notebook

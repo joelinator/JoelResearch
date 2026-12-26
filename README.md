@@ -94,8 +94,8 @@ Pretrained backbone (`dfm_massive_kb_v3_final_ema.ckpt`, `238 MB`), symmetric ve
 
 ## Quickstart & Reproducibility
 
-### 1. Interactive Reproducibility Notebook (Local & Google Colab — All 13 Tables & Figures)
-Open [`notebooks/reproducibility.ipynb`](notebooks/reproducibility.ipynb) locally or click [**Open in Colab**](https://colab.research.google.com/github/joelinator/JoelResearch/blob/main/notebooks/reproducibility.ipynb) to run the self-bootstrapping parameter audit, mathematical/physical unit checks, automatic checkpoint & Nine-Species dataset download, live `Flow-PMC` + Verifier + LOO Gibbs inference & determinism tests, and complete reproduction of Tables 1–13 and Figures 2–3.
+### 1. Interactive Reproducibility Notebook (Local & Google Colab — All 14 Tables & Figures)
+Open [`notebooks/reproducibility.ipynb`](notebooks/reproducibility.ipynb) locally or click [**Open in Colab**](https://colab.research.google.com/github/joelinator/JoelResearch/blob/main/notebooks/reproducibility.ipynb) to run the self-bootstrapping parameter audit, mathematical/physical unit checks, automatic checkpoint & Nine-Species dataset download, live `Flow-PMC` + Verifier + LOO Gibbs inference & determinism tests, and complete reproduction of Tables 1–14 and Figures 2–3.
 
 ### 2. Standalone MS/MS Inference (`MGF` / `mzML` / `mzXML`)
 ```bash
@@ -161,7 +161,7 @@ JoelResearch/
 │   ├── ARCHITECTURE.md             # Mathematical specification & module-level code guide
 │   └── figures/                    # Architecture, length-stratified, and precision-coverage plots
 ├── notebooks/
-│   └── reproducibility.ipynb       # Executed notebook reproducing all 13 tables, claims, & figures
+│   └── reproducibility.ipynb       # Executed notebook reproducing all 14 tables, claims, & figures
 ├── src/
 │   ├── config/defaults.py          # Canonical architecture, training, and K=5 Flow-PMC defaults
 │   ├── data/                       # Mass constants, ProForma parser, Nine-Species & MassIVE-KB loaders
